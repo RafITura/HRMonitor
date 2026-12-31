@@ -18,7 +18,10 @@ Needs the Node.js version in `.node-version`.
 | `npm start`                 | Run locally on http://localhost:4200 |
 | `npm test -- --watch=false` | Run unit tests                       |
 | `npm run lint`              | Check the code                       |
+| `npm run format:check`      | Check the formatting                 |
 | `npm run build`             | Production build                     |
+
+GitHub Actions runs all these checks for every pull request and every push to `main`.
 
 ## Hosting
 
@@ -26,6 +29,8 @@ The app is a static site. On Cloudflare Pages, use:
 
 - **Build command:** `npm run build`
 - **Output directory:** `dist/hrmonitor/browser`
+
+The Node.js version comes from `.node-version`, and `public/_headers` sets the security headers. Do not add a top-level `404.html`: without it, Cloudflare serves the app for addresses such as `/sesje`.
 
 ## Structure
 
