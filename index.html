@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H10 connection test</title>
+<style>
+:root{color-scheme:light;--paper:#fff7f6;--fine:#f8d9d6;--bold:#eba9a4;--ink:#1a1213;--soft:#6d5557;--red:#c4182b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,Roboto,"Segoe UI",sans-serif}
+main{max-width:900px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}h2{font-size:15px;font-weight:600;margin:20px 0 6px}
+#status{margin:10px 0;padding:10px 12px;border-radius:8px;background:#f3e3e1}
+#status.bad{background:var(--red);color:#fff}#status.good{background:#1f5f43;color:#fff}
+#hr{font-size:clamp(88px,30vw,190px);font-weight:750;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.big{display:flex;align-items:baseline;gap:12px}.big span{color:var(--soft);font-size:20px}
+canvas{display:block;width:100%;height:220px;border:1px solid var(--bold);border-radius:6px;background:#fff}
+#rr{height:150px}
+button{font:inherit;font-weight:600;min-height:48px;padding:0 20px;border-radius:8px;border:2px solid var(--red);background:var(--red);color:#fff;cursor:pointer}
+button.alt{background:transparent;color:var(--red)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;margin:0}dt{color:var(--soft)}dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:220px;overflow:auto;background:#fff;border:1px solid var(--fine);border-radius:6px;padding:10px;margin:0}
+.note{color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>H10 connection test</h1>
+<div class="row"><button id="connect">Connect H10</button><button id="stop" class="alt" disabled>Stop</button></div></header>
+<div id="status" role="status">Wet the strap, put it on, then tap Connect H10.</div>
+<div class="big"><div id="hr">–</div><span>bpm</span></div>
+<h2>ECG, last 5 seconds</h2><canvas id="ecg" role="img" aria-label="Live ECG trace"></canvas>
+<h2>Time between beats, last minute</h2><canvas id="rr" role="img" aria-label="Time between beats over the last minute"></canvas>
+<h2>Test results</h2><dl id="stats"></dl>
+<div class="row" style="margin:14px 0"><button id="copy" class="alt">Copy test report</button></div>
+<h2>Log</h2><pre id="log"></pre>
+<p class="note">Tap Stop before you take the strap off. If ECG is left running, the H10 can stay on until its battery is empty. Nothing is saved or sent anywhere. This is not a medical device.</p>
+</main>
+<script>
+"use strict";
+{
+const $ = id => document.getElementById(id);
+const PMD = "fb005c80-02e7-f387-1cad-8acd2d8df0c8";
+const PMD_CONTROL = "fb005c81-02e7-f387-1cad-8acd2d8df0c8";
+const PMD_DATA = "fb005c82-02e7-f387-1cad-8acd2d8df0c8";
+const ECG_START = Uint8Array.of(2, 0, 0, 1, 130, 0, 1, 1, 14, 0); // ECG: 130 Hz, 14 bit
+const ECG_STOP = Uint8Array.of(3, 0);
+const RATE = 130, WINDOW = 5000, DELAY = 1200, STALE = 4000;
+const now = () => performance.now();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const limit = (p, ms, what) => Promise.race([p, sleep(ms).then(() => { throw new Error(what + " timed out"); })]);
+
+let device = null, control = null, active = false, run = 0, wake = null, answer = null;
+let lastHr = 0, info = {};
+let ecg = [], rr = [], prevEcg = null, offset = null;
+let s;
+const reset = () => {
+  s = { start: 0, end: 0, drops: 0, silence: 0, hrPackets: 0, beats: 0, ecgPackets: 0, samples: 0, missing: 0, hiddenPackets: 0 };
+  lastHr = 0; info = {}; ecg = []; rr = []; prevEcg = null; offset = null; lines = []; $("log").textContent = "";
+};
+let lines = [];
+const log = t => { lines.push(new Date().toLocaleTimeString() + "  " + t); if (lines.length > 300) lines.shift(); $("log").textContent = lines.join("\n"); $("log").scrollTop = 1e9; };
+const say = (t, kind = "") => { $("status").textContent = t; $("status").className = kind; };
+
+function onHeartRate(e) {
+  const d = e.target.value, flags = d.getUint8(0), t = now();
+  let i = 1, bpm;
+  if (flags & 1) { bpm = d.getUint16(i, true); i += 2; } else bpm = d.getUint8(i++);
+  if (flags & 8) i += 2;
+  if (!s.start) s.start = t;
+  if (lastHr) s.silence = Math.max(s.silence, t - lastHr);
+  lastHr = t; s.hrPackets++;
+  if (document.hidden) s.hiddenPackets++;
+  const noContact = (flags & 6) === 4;
+  $("hr").textContent = bpm && !noContact ? bpm : "–";
+  if (noContact || !bpm) say("Connected, but the strap is not picking up your heart. Wet it and tighten it.", "bad");
+  else say("Live" + (info.battery != null ? " · H10 battery " + info.battery + "%" : "") + (s.ecgPackets ? "" : " · waiting for ECG"), "good");
+  const beats = [];
+  if (flags & 16) for (; i + 1 < d.byteLength; i += 2) beats.push(d.getUint16(i, true) / 1024 * 1000);
+  let at = t;
+  for (const ms of beats.reverse()) { rr.push({ t: at, ms }); at -= ms; s.beats++; }
+  rr.sort((a, b) => a.t - b.t);
+  rr = rr.filter(b => b.t > t - 61000);
+}
+
+function onEcg(e) {
+  const d = e.target.value;
+  if (d.getUint8(0) !== 0 || d.byteLength < 13) return;
+  if (d.getUint8(9) !== 0) { if (!s.oddFrame) { s.oddFrame = 1; log("Unknown ECG frame type " + d.getUint8(9)); } return; }
+  const n = Math.floor((d.byteLength - 10) / 3), last = Number(d.getBigUint64(1, true)) / 1e6;
+  let step = 1000 / RATE;
+  if (prevEcg != null) {
+    const span = last - prevEcg, extra = Math.round(span / step) - n;
+    if (span <= 0) { ecg = []; offset = null; }
+    else if (extra > 10) s.missing += extra;
+    else step = span / n;
+  }
+  prevEcg = last;
+  for (let k = 0; k < n; k++) {
+    const p = 10 + k * 3;
+    ecg.push({ t: last - (n - 1 - k) * step, uv: d.getUint16(p, true) | (d.getInt8(p + 2) << 16) });
+  }
+  const o = now() - last;
+  offset = offset == null || o < offset ? o : offset + (o - offset) * .02;
+  s.ecgPackets++; s.samples += n;
+  while (ecg.length && ecg[0].t < last - 9000) ecg.shift();
+}
+
+function onControl(e) {
+  const d = e.target.value;
+  if (d.getUint8(0) === 0xf0 && answer && answer.op === d.getUint8(1)) answer.done(d.getUint8(3));
+}
+async function command(bytes) {
+  const reply = new Promise(done => { answer = { op: bytes[0], done }; });
+  await limit(control.writeValueWithResponse(bytes), 8000, "ECG command");
+  return limit(reply, 4000, "ECG reply");
+}
+
+async function open(mine) {
+  const check = () => { if (mine !== run || !active) throw new Error("cancelled"); };
+  control = null;
+  const server = await limit(device.gatt.connect(), 20000, "Connection"); check();
+  log("Bluetooth connected");
+  const hrs = await server.getPrimaryService("heart_rate");
+  const m = await hrs.getCharacteristic("heart_rate_measurement");
+  m.addEventListener("characteristicvaluechanged", onHeartRate);
+  await m.startNotifications(); check();
+  log("Heart rate started");
+  try {
+    const b = await (await server.getPrimaryService("battery_service")).getCharacteristic("battery_level");
+    info.battery = (await b.readValue()).getUint8(0);
+    const f = await (await server.getPrimaryService("device_information")).getCharacteristic("firmware_revision_string");
+    info.firmware = new TextDecoder().decode(await f.readValue()).replace(/\0/g, "");
+    log("Battery " + info.battery + "%, firmware " + info.firmware);
+  } catch (e) { log("Battery or firmware not readable: " + e.message); }
+  check();
+  try {
+    const pmd = await server.getPrimaryService(PMD);
+    const c = await pmd.getCharacteristic(PMD_CONTROL), data = await pmd.getCharacteristic(PMD_DATA);
+    c.addEventListener("characteristicvaluechanged", onControl);
+    data.addEventListener("characteristicvaluechanged", onEcg);
+    // The first secured access may show a pairing prompt, so allow time for it.
+    await limit(c.startNotifications(), 30000, "ECG setup");
+    await limit(data.startNotifications(), 15000, "ECG setup"); check();
+    control = c; prevEcg = null;
+    let code = await command(ECG_START);
+    if (code === 6) { log("ECG was already running, restarting it"); await command(ECG_STOP); code = await command(ECG_START); }
+    if (code !== 0) throw new Error("H10 refused, code " + code);
+    log("ECG started");
+  } catch (e) { check(); log("ECG did not start: " + e.message + ". Heart rate continues."); }
+}
+
+async function connectLoop(first) {
+  const mine = ++run;
+  for (let wait = 1000; active && mine === run; wait = Math.min(wait * 2, 15000)) {
+    try { await open(mine); if (device.gatt.connected) return; throw new Error("dropped during setup"); }
+    catch (e) {
+      if (!active || mine !== run) return;
+      log("Connection failed: " + e.message);
+      try { device.gatt.disconnect(); } catch {}
+      say(first ? "Could not connect yet. Retrying. Check that no other app is using the H10." : "Signal lost. Reconnecting.", "bad");
+      await sleep(wait);
+    }
+  }
+}
+let looping = false;
+async function keepConnected(first) { if (looping) return; looping = true; try { await connectLoop(first); } finally { looping = false; } }
+
+function onDrop() {
+  $("hr").textContent = "–";
+  if (!active || looping) return;
+  s.drops++; log("Connection dropped"); say("Signal lost. Reconnecting.", "bad");
+  keepConnected(false);
+}
+
+async function lockScreen() {
+  try { if (active && !document.hidden && navigator.wakeLock) wake = await navigator.wakeLock.request("screen"); }
+  catch (e) { log("Screen may turn off: " + e.message); }
+}
+
+$("connect").onclick = async () => {
+  try {
+    const picked = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "Polar H10" }],
+      optionalServices: ["heart_rate", "battery_service", "device_information", PMD]
+    });
+    if (device) device.removeEventListener("gattserverdisconnected", onDrop);
+    device = picked; device.addEventListener("gattserverdisconnected", onDrop);
+    reset(); active = true;
+    $("connect").disabled = true; $("stop").disabled = false;
+    log("H10 chosen"); say("Connecting. If your phone asks to pair, accept.");
+    lockScreen(); await keepConnected(true);
+  } catch (e) {
+    if (e.name === "NotFoundError") say("No sensor chosen. Wear the strap so the H10 wakes up, then try again.");
+    else { say("Bluetooth problem: " + e.message, "bad"); log(e.name + ": " + e.message); }
+  }
+};
+
+$("stop").onclick = async () => {
+  if (!active) return;
+  $("stop").disabled = true; say("Stopping.");
+  active = false; run++; s.end = now();
+  let clean = false;
+  if (control && device.gatt.connected) {
+    try { clean = (await command(ECG_STOP)) === 0; log(clean ? "ECG stopped" : "ECG stop refused"); }
+    catch (e) { log("ECG stop failed: " + e.message); }
+  }
+  try { device.gatt.disconnect(); } catch {}
+  if (wake) wake.release().catch(() => {});
+  while (looping) await sleep(100);
+  $("hr").textContent = "–"; $("connect").disabled = false;
+  if (clean || !s.ecgPackets) say("Stopped. You can take the strap off.");
+  else say("Stopped, but the H10 did not confirm that ECG is off. Connect and stop once more before you take the strap off.", "bad");
+};
+
+addEventListener("pagehide", () => { if (active && control) control.writeValueWithResponse(ECG_STOP).catch(() => {}); });
+document.addEventListener("visibilitychange", () => { if (active) log(document.hidden ? "App in background" : "App in front"); lockScreen(); });
+
+const clock = ms => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+function results() {
+  const t = s.end || now(), quiet = lastHr ? Math.max(s.silence, t - lastHr) : 0;
+  return [["Test time (goal 10:00)", s.start ? clock(t - s.start) : "0:00"], ["Dropped connections", s.drops],
+    ["Longest gap in heart rate", (quiet / 1000).toFixed(1) + " s"], ["Beats received", s.beats],
+    ["ECG samples received", s.samples], ["ECG samples missing", s.missing], ["Heart rate updates in background", s.hiddenPackets]];
+}
+setInterval(() => {
+  $("stats").innerHTML = results().map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  if (active && lastHr && now() - lastHr > STALE) { $("hr").textContent = "–"; if (device.gatt.connected) say("No data from the H10 for " + Math.round((now() - lastHr) / 1000) + " s.", "bad"); }
+}, 500);
+
+$("copy").onclick = async () => {
+  const text = "H10 connection test\n" + results().map(r => r.join(": ")).join("\n") + "\nFirmware: " + (info.firmware || "unknown") + "\nBrowser: " + navigator.userAgent + "\n\n" + lines.join("\n");
+  try { await navigator.clipboard.writeText(text); $("copy").textContent = "Copied"; }
+  catch { getSelection().selectAllChildren($("log")); $("copy").textContent = "Copy failed, log selected"; }
+  setTimeout(() => $("copy").textContent = "Copy test report", 2000);
+};
+
+function prep(c) {
+  const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * r)) c.width = Math.round(w * r);
+  if (c.height !== Math.round(h * r)) c.height = Math.round(h * r);
+  const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return [g, w, h];
+}
+const line = (g, x1, y1, x2, y2, c) => { g.strokeStyle = c; g.lineWidth = 1; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+let mid = 0, span = 2000;
+function draw() {
+  requestAnimationFrame(draw);
+  const t = now();
+  let [g, w, h] = prep($("ecg"));
+  for (let k = 0; k <= 25; k++) line(g, k * w / 25, 0, k * w / 25, h, k % 5 ? "#f8d9d6" : "#eba9a4");
+  const head = offset == null ? 0 : t - offset - DELAY, from = head - WINDOW;
+  const seen = active ? ecg.filter(p => p.t >= from && p.t <= head) : [];
+  if (seen.length) {
+    const v = seen.map(p => p.uv).sort((a, b) => a - b), lo = v[0], hi = v[v.length - 1];
+    mid += ((lo + hi) / 2 - mid) * .08; span += (Math.max(1000, (hi - lo) * 1.25) - span) * .08;
+  }
+  const y = uv => h / 2 - (uv - mid) / span * h;
+  for (let mv = Math.ceil((mid - span / 2) / 500); mv * 500 < mid + span / 2; mv++) line(g, 0, y(mv * 500), w, y(mv * 500), "#f8d9d6");
+  g.strokeStyle = "#1a1213"; g.lineWidth = 1.8; g.lineJoin = "round"; g.beginPath();
+  let prev = -1e9;
+  for (const p of seen) { const x = (p.t - from) / WINDOW * w; p.t - prev > 40 ? g.moveTo(x, y(p.uv)) : g.lineTo(x, y(p.uv)); prev = p.t; }
+  g.stroke();
+  g.fillStyle = "#6d5557"; g.font = "13px system-ui,sans-serif";
+  g.fillText(seen.length ? "Lines: 0.2 s across, 0.5 mV up" : "No ECG", 8, h - 8);
+
+  [g, w, h] = prep($("rr"));
+  const shown = active ? rr.filter(b => b.t > t - 60000) : [];
+  const vals = shown.map(b => b.ms), lo = Math.min(500, ...vals) - 50, hi = Math.max(1100, ...vals) + 50;
+  const yy = ms => h - (ms - lo) / (hi - lo) * h;
+  const by = hi - lo > 1500 ? 500 : 200;
+  for (let ms = Math.ceil(lo / by) * by; ms < hi; ms += by) { line(g, 0, yy(ms), w, yy(ms), "#f8d9d6"); g.fillStyle = "#6d5557"; g.fillText(ms + " ms", 8, yy(ms) - 4); }
+  g.fillStyle = "#c4182b";
+  for (const b of shown) { g.beginPath(); g.arc(w - (t - b.t) / 60000 * w, yy(b.ms), 3, 0, 7); g.fill(); }
+}
+
+reset(); draw();
+if (!navigator.bluetooth) {
+  $("connect").disabled = true;
+  say(isSecureContext ? "This browser cannot reach Bluetooth sensors. Open the page in Chrome on Android or Windows." : "Bluetooth needs a secure (https) address.", "bad");
+}
+}
+</script>
+</body>
+</html>
