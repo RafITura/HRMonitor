@@ -19,7 +19,7 @@ export type ConnectionProblem =
 const DEVICE_NAME_PREFIX = 'Polar H10';
 const FIRST_RETRY_DELAY_MS = 1_000;
 const MAX_RETRY_DELAY_MS = 15_000;
-/** A link that ends sooner than this was most likely refused by the sensor, not lost. */
+/** Without ECG data, a link that ends sooner than this was most likely refused, not lost. */
 const STABLE_AFTER_MS = 10_000;
 /** Leaves time to answer a pairing prompt before the next attempt. */
 const PAIRING_RETRY_DELAY_MS = 5_000;
@@ -51,6 +51,8 @@ export class PolarH10Connection {
   /** The H10 keeps measuring ECG, and draining its battery, until it is told to stop. */
   private ecgMayBeRunning = false;
   private ecgAllowed = true;
+  /** ECG data proves that the sensor accepts this device, so a later drop is not a refusal. */
+  private ecgReceived = false;
 
   constructor() {
     const pageHide = fromEvent(inject(DOCUMENT).defaultView ?? window, 'pagehide').subscribe(() =>
@@ -104,6 +106,7 @@ export class PolarH10Connection {
   private async keepConnected(device: BluetoothDevice, signal: AbortSignal): Promise<void> {
     let retryDelay = FIRST_RETRY_DELAY_MS;
     this.ecgAllowed = true;
+    this.ecgReceived = false;
     while (!signal.aborted) {
       const linkedForMs = await this.runSession(device, signal);
       if (signal.aborted) {
@@ -111,7 +114,7 @@ export class PolarH10Connection {
       }
       if (linkedForMs >= STABLE_AFTER_MS) {
         retryDelay = FIRST_RETRY_DELAY_MS;
-      } else if (linkedForMs > 0) {
+      } else if (linkedForMs > 0 && !this.ecgReceived) {
         retryDelay = Math.max(retryDelay, PAIRING_RETRY_DELAY_MS);
         this.fallBackToHeartRate();
       }
@@ -182,7 +185,12 @@ export class PolarH10Connection {
     this.ecgState.set('starting');
     try {
       const frames$ = await session.prepareEcg();
-      subscriptions.add(frames$.subscribe((frame) => this.ecgSubject.next(frame)));
+      subscriptions.add(
+        frames$.subscribe((frame) => {
+          this.ecgReceived = true;
+          this.ecgSubject.next(frame);
+        }),
+      );
       this.ecgMayBeRunning = true;
       await session.startEcg();
       this.ecgState.set('streaming');

@@ -6,6 +6,8 @@ import { PolarH10Connection } from './polar-h10-connection';
 
 const START = 2;
 const STOP = 3;
+/** One zero sample at sensor time zero. */
+const ECG_FRAME = Array<number>(13).fill(0);
 
 function setUp(bluetooth: Bluetooth | undefined): PolarH10Connection {
   TestBed.configureTestingModule({
@@ -116,6 +118,43 @@ describe('PolarH10Connection', () => {
     await vi.advanceTimersByTimeAsync(1_500);
     expect(connection.ecgStatus()).toBe('streaming');
     expect(connection.problem()).toBeNull();
+  });
+
+  it('keeps ECG after an early drop when ECG data had already arrived', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    sensor.ecgData.notify(ECG_FRAME);
+    sensor.gatt.disconnect();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(connection.phase()).toBe('reconnecting');
+    expect(connection.problem()).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(connection.ecgStatus()).toBe('streaming');
+  });
+
+  it('keeps ECG when a reconnect drops before new ECG data arrives', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    sensor.ecgData.notify(ECG_FRAME);
+    sensor.gatt.disconnect();
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(connection.phase()).toBe('connected');
+
+    sensor.gatt.disconnect();
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(connection.ecgStatus()).toBe('streaming');
+    expect(connection.problem()).toBeNull();
+  });
+
+  it('warns that ECG may be running when stopped after an early drop', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    sensor.ecgData.notify(ECG_FRAME);
+    sensor.gatt.disconnect();
+    await vi.advanceTimersByTimeAsync(10);
+    await connection.stop();
+    expect(connection.problem()).toBe('ecg-may-be-running');
   });
 
   it('does not duplicate readings after a reconnect', async () => {
