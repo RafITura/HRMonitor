@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { LanguageService } from '../../../i18n/language-service';
 import { ConnectionPhase } from '../../../sensors/polar/polar-connection';
 
 @Component({
@@ -11,7 +12,7 @@ import { ConnectionPhase } from '../../../sensors/polar/polar-connection';
         [disabled]="phase() === 'stopping'"
         (click)="stopRequested.emit()"
       >
-        Zatrzymaj
+        {{ texts().live.stop }}
       </button>
     } @else {
       <button
@@ -19,7 +20,7 @@ import { ConnectionPhase } from '../../../sensors/polar/polar-connection';
         [disabled]="phase() === 'unsupported'"
         (click)="connectRequested.emit()"
       >
-        Połącz czujnik
+        {{ texts().live.connect }}
       </button>
     }
   `,
@@ -27,6 +28,7 @@ import { ConnectionPhase } from '../../../sensors/polar/polar-connection';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConnectionControls {
+  protected readonly texts = inject(LanguageService).texts;
   readonly phase = input.required<ConnectionPhase>();
   readonly connectRequested = output();
   readonly stopRequested = output();

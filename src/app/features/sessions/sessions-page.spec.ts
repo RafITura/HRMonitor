@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Language } from '../../i18n/language-service';
+import { provideLanguage } from '../../testing/fixed-language';
 import { FileDownload } from '../../shared/file-download';
 import { RecordedSession } from '../session-recording/recorded-session';
 import { SessionDatabase } from '../session-recording/session-database';
@@ -30,10 +32,11 @@ describe('SessionsPage', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  async function open(): Promise<HTMLElement> {
+  async function open(language: Language = 'pl'): Promise<HTMLElement> {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideLanguage(language),
         { provide: SessionDatabase, useValue: database },
         { provide: FileDownload, useValue: download },
       ],
@@ -89,6 +92,18 @@ describe('SessionsPage', () => {
     expect(download.save.mock.calls.map(([name]) => name)).toEqual([
       'hrmonitor-2027-01-02-090500-tetno.csv',
       'hrmonitor-2027-01-02-090500-ekg.csv',
+    ]);
+  });
+
+  it('is available in English', async () => {
+    const page = await open('en');
+    expect(page.textContent).toContain('2 Jan 2027, 09:05');
+    expect(page.textContent).toContain('Average heart rate: 72 bpm');
+    await click(page, 'Heart rate and intervals');
+    await click(page, 'ECG');
+    expect(download.save.mock.calls.map(([name]) => name)).toEqual([
+      'hrmonitor-2027-01-02-090500-heart-rate.csv',
+      'hrmonitor-2027-01-02-090500-ecg.csv',
     ]);
   });
 

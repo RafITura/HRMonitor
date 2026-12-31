@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { LanguageService } from '../../../i18n/language-service';
 import { BEAT_HISTORY_MS, Beat } from '../live-signal-store';
 import { plotBeatIntervals } from './beat-interval-scale';
 
 @Component({
   selector: 'app-beat-interval-chart',
   template: `
-    <h2 id="beats-heading">Odstępy między uderzeniami, ostatnia minuta</h2>
+    <h2 id="beats-heading">{{ texts().beats.heading }}</h2>
     <svg role="img" aria-labelledby="beats-heading" aria-describedby="beats-summary">
       @for (line of plot().gridLines; track line.intervalMs) {
         <line x1="0" x2="100%" [attr.y1]="line.yPercent + '%'" [attr.y2]="line.yPercent + '%'" />
@@ -17,9 +18,9 @@ import { plotBeatIntervals } from './beat-interval-scale';
     </svg>
     <p id="beats-summary">
       @if (lastIntervalMs(); as interval) {
-        Ostatni odstęp: {{ interval }} ms. Rozrzucone punkty oznaczają nierówny rytm.
+        {{ texts().beats.last(interval) }}
       } @else {
-        Brak danych
+        {{ texts().beats.none }}
       }
     </p>
   `,
@@ -27,6 +28,7 @@ import { plotBeatIntervals } from './beat-interval-scale';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BeatIntervalChart {
+  protected readonly texts = inject(LanguageService).texts;
   readonly beats = input.required<readonly Beat[]>();
   readonly nowMs = input.required<number>();
 

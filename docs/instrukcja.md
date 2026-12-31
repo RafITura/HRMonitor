@@ -1,5 +1,7 @@
 # Instrukcja użytkownika
 
+[English version](user-guide.md)
+
 HRMonitor pokazuje na żywo tętno i rytm serca z czujnika Polar H10 lub Polar Verity Sense, a na życzenie zapisuje pomiar.
 
 **To nie jest wyrób medyczny.** Aplikacja niczego nie diagnozuje. Jeśli coś Cię niepokoi, skontaktuj się z lekarzem.
@@ -16,6 +18,10 @@ HRMonitor pokazuje na żywo tętno i rytm serca z czujnika Polar H10 lub Polar V
 | Odstępy między biciami   | tak       | tak, w spoczynku             |
 | Zmienność (RMSSD i SDNN) | tak       | tak, w spoczynku             |
 | EKG                      | tak       | nie, bo mierzy światłem puls |
+
+## Język
+
+Aplikacja jest po polsku i po angielsku. Zaczyna w języku przeglądarki, a gdy jest on inny, po angielsku. Zmienisz go przyciskiem **English** lub **Polski** u góry, także w trakcie pomiaru. Aplikacja zapamiętuje wybór.
 
 ## Pierwsze połączenie
 

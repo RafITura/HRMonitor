@@ -21,9 +21,10 @@ flowchart LR
 | `src/app/features/session-recording` | Recording and storage                                               | `sensors`, `shared`                      |
 | `src/app/features/sessions`          | List, CSV export and deletion                                       | `session-recording`, `sensors`, `shared` |
 | `src/app/shared`                     | Browser APIs and small helpers                                      | nothing in the app                       |
-| `src/app/testing`                    | `FakePolarSensor` for tests                                         | nothing in the app                       |
+| `src/app/i18n`                       | Texts in both languages, the chosen language and its switch         | `shared`                                 |
+| `src/app/testing`                    | `FakePolarSensor` and a fixed language for tests                    | `i18n`, `shared`                         |
 
-These rules are a convention. No lint rule enforces them.
+Every feature may also use `i18n`. The sensors may not, because they have no texts. These rules are a convention. No lint rule enforces them.
 
 ## Main classes
 
@@ -36,6 +37,7 @@ These rules are a convention. No lint rule enforces them.
 | `SessionRecorder` | whole app          | Runs a recording, so it continues while the sessions screen is open                   |
 | `SessionDraft`    | one recording      | Collects data between saves                                                           |
 | `SessionDatabase` | whole app          | The only class that uses IndexedDB                                                    |
+| `LanguageService` | whole app          | Holds the language and its texts, and remembers the choice in `localStorage`          |
 | `SessionExport`   | whole app          | Builds the CSV files                                                                  |
 
 `connection-message.ts` turns the connection state into the text on screen. It is a pure function, so every message can be tested without a sensor.
@@ -70,6 +72,7 @@ stateDiagram-v2
 - **Two clocks.** The live screen uses `performance.now()`. Recordings use wall clock time, because `performance.now()` may pause while the device sleeps.
 - **Browser APIs come from injection tokens** (`browser-tokens.ts`), so tests replace them, and a missing API is an ordinary `undefined`.
 - **Charts are drawn in the app**, without a chart library: ECG on a canvas, beat intervals from percentages computed by `plotBeatIntervals`.
+- **The language changes while running.** Angular's own translation makes a separate build for each language, and changing it means loading the page again, which would end a measurement. Here `LanguageService.texts` is a signal, so only the texts change. TypeScript reports a missing translation, because the Polish texts define the type of the others.
 
 ## Variability
 

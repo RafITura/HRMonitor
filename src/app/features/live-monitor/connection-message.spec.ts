@@ -1,4 +1,6 @@
-import { ConnectionSnapshot, describeConnection } from './connection-message';
+import { ENGLISH_TEXTS } from '../../i18n/english-texts';
+import { POLISH_TEXTS } from '../../i18n/polish-texts';
+import { ConnectionMessage, ConnectionSnapshot, describeConnection } from './connection-message';
 
 const LIVE: ConnectionSnapshot = {
   phase: 'connected',
@@ -12,9 +14,25 @@ const LIVE: ConnectionSnapshot = {
 
 const OPTICAL: Partial<ConnectionSnapshot> = { modelId: 'verity-sense' };
 
+const describeInPolish = (snapshot: ConnectionSnapshot): ConnectionMessage =>
+  describeConnection(snapshot, POLISH_TEXTS.connection);
+
 describe('describeConnection', () => {
   it('confirms a good signal', () => {
-    expect(describeConnection(LIVE)).toEqual({ tone: 'good', text: 'Na żywo' });
+    expect(describeInPolish(LIVE)).toEqual({ tone: 'good', text: 'Na żywo' });
+  });
+
+  it('uses the given language', () => {
+    const refused: ConnectionSnapshot = {
+      ...LIVE,
+      ...OPTICAL,
+      streamStatus: 'unavailable',
+      streamFailure: { status: 12, detail: 'status 12' },
+    };
+    const { text } = describeConnection(refused, ENGLISH_TEXTS.connection);
+    expect(text).toMatch(
+      /^Live heart rate, but no time between beats.*another mode.*\(status 12\)$/,
+    );
   });
 
   it.each([
@@ -23,7 +41,7 @@ describe('describeConnection', () => {
     [{ status: 3, detail: 'status 3' }, /zaktualizuj/],
     [{ status: null, detail: 'timeout' }, /zaakceptuj parowanie/],
   ])('explains why pulse intervals did not start: %o', (streamFailure, advice) => {
-    const { text } = describeConnection({
+    const { text } = describeInPolish({
       ...LIVE,
       ...OPTICAL,
       streamStatus: 'unavailable',
@@ -34,10 +52,10 @@ describe('describeConnection', () => {
   });
 
   it('asks to keep still until pulse intervals arrive', () => {
-    const waiting = describeConnection({ ...LIVE, ...OPTICAL, hasRecentBeats: false });
+    const waiting = describeInPolish({ ...LIVE, ...OPTICAL, hasRecentBeats: false });
     expect(waiting.tone).toBe('info');
     expect(waiting.text).toMatch(/bez ruchu/);
-    expect(describeConnection({ ...LIVE, ...OPTICAL }).text).toBe('Na żywo');
+    expect(describeInPolish({ ...LIVE, ...OPTICAL }).text).toBe('Na żywo');
   });
 
   it.each<[string, Partial<ConnectionSnapshot>, RegExp]>([
@@ -61,7 +79,7 @@ describe('describeConnection', () => {
     ['ECG left on', { phase: 'idle', problem: 'stream-may-be-running' }, /bateria/],
     ['an unsupported browser', { phase: 'unsupported' }, /Chrome/],
   ])('warns about %s', (_, change, text) => {
-    const message = describeConnection({ ...LIVE, ...change });
+    const message = describeInPolish({ ...LIVE, ...change });
     expect(message.tone).toBe('warning');
     expect(message.text).toMatch(text);
   });

@@ -9,23 +9,17 @@ import {
   input,
   viewChild,
 } from '@angular/core';
+import { LanguageService } from '../../../i18n/language-service';
 import { StreamStatus } from '../../../sensors/polar/polar-connection';
 import { EcgTimeline } from '../ecg-timeline';
 import { EcgChartColors, INITIAL_VOLTAGE_RANGE, drawEcg, followVoltage } from './ecg-renderer';
 
 const VISIBLE_MS = 5_000;
 
-const STATUS_TEXT: Readonly<Record<StreamStatus, string>> = {
-  off: 'EKG wyłączone',
-  starting: 'Włączanie EKG',
-  streaming: 'Siatka: 0,2 s w poziomie, 0,5 mV w pionie',
-  unavailable: 'EKG niedostępne',
-};
-
 @Component({
   selector: 'app-ecg-chart',
   template: `
-    <h2 id="ecg-heading">EKG, ostatnie 5 sekund</h2>
+    <h2 id="ecg-heading">{{ texts().ecg.heading }}</h2>
     <canvas #canvas role="img" aria-labelledby="ecg-heading" aria-describedby="ecg-status"></canvas>
     <p id="ecg-status">{{ statusText() }}</p>
   `,
@@ -33,10 +27,11 @@ const STATUS_TEXT: Readonly<Record<StreamStatus, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EcgChart {
+  protected readonly texts = inject(LanguageService).texts;
   readonly timeline = input.required<EcgTimeline>();
   readonly status = input.required<StreamStatus>();
 
-  protected readonly statusText = computed(() => STATUS_TEXT[this.status()]);
+  protected readonly statusText = computed(() => this.texts().ecg.status[this.status()]);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private range = INITIAL_VOLTAGE_RANGE;
 

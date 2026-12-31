@@ -68,7 +68,7 @@ PPI needs about 25 seconds before the first data and works only at rest. See Pol
 2. The app connects, subscribes to heart rate, reads the battery and then starts ECG or PPI.
 3. When the link ends, it reconnects after 1 s. The wait doubles after each short link, up to 15 s, and returns to 1 s after a link of at least 10 s.
 4. If starting ECG or PPI fails without a status code, for example because Windows is still asking to pair, it is tried again every 10 s on the same link, 6 times in total. A status code is the sensor's decision, so it is not retried.
-5. If the link keeps ending within 10 s and no ECG or PPI has arrived, the app stops asking for them and stays with heart rate until the next **Połącz czujnik**.
+5. If the link keeps ending within 10 s and no ECG or PPI has arrived, the app stops asking for them and stays with heart rate until the person connects again.
 
 | Time limit                                     | Value |
 | ---------------------------------------------- | ----- |
@@ -91,9 +91,9 @@ The app always sends the stop command before it disconnects. Polar lists as a [k
 For another Polar sensor that uses ECG or PPI:
 
 1. Add its id to `PolarModelId` and its description to `POLAR_MODELS`.
-2. Check `connection-message.ts`, which has separate texts for the Verity Sense, and the start texts that name both sensors.
+2. Check `connection-message.ts`, which treats the Verity Sense separately, and the texts in `src/app/i18n` that name the sensors.
 3. Cover it in `polar-model.spec.ts` and `polar-connection.spec.ts`, using `FakePolarSensor` with the new name.
-4. Update the table above, the README, the user guide and the manifest description.
+4. Update the table above, the README, both user guides and the manifest description.
 5. Try it with the real sensor: connecting, losing the link, stopping, recording.
 
 A new kind of measurement also needs commands and a parser in `polar-measurement-data.ts`, an observable in `PolarConnection`, and a place in recordings and CSV. A sensor from another maker that offers only standard heart rate would need a more general connection class, since `PolarConnection` expects PMD.

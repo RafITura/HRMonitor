@@ -36,9 +36,9 @@ Recordings exist only on people's devices, so old ones must stay readable:
 
 ## CSV files
 
-Files are UTF-8, separated by commas, with a decimal point. Names contain the local start time: `hrmonitor-2026-12-31-173000-tetno.csv` and `hrmonitor-2026-12-31-173000-ekg.csv`.
+Files are UTF-8, separated by commas, with a decimal point. Names contain the local start time: `hrmonitor-2026-12-31-173000-heart-rate.csv` and `hrmonitor-2026-12-31-173000-ecg.csv`. When the app is in Polish, they end with `-tetno.csv` and `-ekg.csv`. The content is the same in both languages.
 
-### Heart rate and intervals (`-tetno.csv`)
+### Heart rate and intervals (`-heart-rate.csv`)
 
 | Column              | Content                                                                            |
 | ------------------- | ---------------------------------------------------------------------------------- |
@@ -61,7 +61,7 @@ time,elapsed_ms,event,beats_per_minute,skin_contact,beat_interval_ms,interval_er
 2026-12-31T16:30:00.800Z,800,,62,true,967.8,,
 ```
 
-### ECG (`-ekg.csv`)
+### ECG (`-ecg.csv`)
 
 | Column       | Content                      |
 | ------------ | ---------------------------- |

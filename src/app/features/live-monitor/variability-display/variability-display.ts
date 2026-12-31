@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { LanguageService } from '../../../i18n/language-service';
 import { BeatVariability } from '../beat-variability';
 
 @Component({
   selector: 'app-variability-display',
   template: `
-    <h2>Zmienność rytmu, ostatnia minuta</h2>
+    <h2>{{ texts().variability.heading }}</h2>
     @if (rounded(); as value) {
       <dl>
         <div>
@@ -17,17 +18,15 @@ import { BeatVariability } from '../beat-variability';
         </div>
       </dl>
     } @else {
-      <p>Za mało danych. Wynik pojawi się po około 30 uderzeniach.</p>
+      <p>{{ texts().variability.tooFewBeats }}</p>
     }
-    <p>
-      RMSSD pokazuje, jak bardzo różnią się kolejne odstępy, a SDNN, jak bardzo są rozrzucone. Ruch
-      i nierówne uderzenia zawyżają wynik.
-    </p>
+    <p>{{ texts().variability.explanation }}</p>
   `,
   styleUrl: './variability-display.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VariabilityDisplay {
+  protected readonly texts = inject(LanguageService).texts;
   readonly variability = input.required<BeatVariability | null>();
 
   protected readonly rounded = computed(() => {

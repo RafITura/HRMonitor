@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { LanguageService } from '../../../i18n/language-service';
 import { ConnectionMessage, MessageTone } from '../connection-message';
 
 const TONE_ICONS: Readonly<Record<MessageTone, string>> = { info: 'i', good: 'âœ“', warning: '!' };
@@ -11,13 +12,14 @@ const TONE_ICONS: Readonly<Record<MessageTone, string>> = { info: 'i', good: 'âœ
       <span>{{ message().text }}</span>
     </p>
     @if (batteryPercent(); as percent) {
-      <p class="battery">Bateria czujnika: {{ percent }}%</p>
+      <p class="battery">{{ texts().live.battery(percent) }}</p>
     }
   `,
   styleUrl: './connection-banner.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConnectionBanner {
+  protected readonly texts = inject(LanguageService).texts;
   readonly message = input.required<ConnectionMessage>();
   readonly batteryPercent = input<number | null>(null);
 

@@ -1,46 +1,46 @@
 <header>
-  <h1>Zapisane sesje</h1>
-  <a routerLink="/">Wróć do pomiaru</a>
+  <h1>{{ texts().sessions.heading }}</h1>
+  <div class="controls">
+    <app-language-switch />
+    <a routerLink="/">{{ texts().sessions.back }}</a>
+  </div>
 </header>
 <main>
-  <p role="alert">{{ actionProblem() }}</p>
+  <p role="alert">{{ actionProblemText() }}</p>
   @if (sessions.error()) {
-    <p>Nie udało się odczytać sesji zapisanych na tym urządzeniu.</p>
-    <button type="button" (click)="sessions.reload()">Spróbuj ponownie</button>
+    <p>{{ texts().sessions.loadFailed }}</p>
+    <button type="button" (click)="sessions.reload()">{{ texts().sessions.retry }}</button>
   } @else if (!sessions.hasValue()) {
-    <p>Wczytywanie sesji…</p>
+    <p>{{ texts().sessions.loading }}</p>
   } @else {
     <ul>
       @for (row of rows(); track row.session.id) {
         <li>
-          <h2>{{ row.session.startedAtMs | date: 'dd.MM.yyyy, HH:mm' }}</h2>
+          @let date = (row.session.startedAtMs | date: texts().sessions.dateFormat) ?? '';
+          <h2>{{ date }}</h2>
           @if (row.isActive) {
-            <p>Nagrywanie trwa.</p>
+            <p>{{ texts().sessions.active }}</p>
           } @else {
             <p>
-              {{ row.modelName }} · Czas: {{ row.duration }}
-              @if (row.session.averageBeatsPerMinute; as average) {
-                · Średnie tętno: {{ average | number: '1.0-0' }} bpm
+              {{ row.modelName }} · {{ texts().sessions.duration(row.duration) }}
+              @if (row.averageBeatsPerMinute; as average) {
+                · {{ texts().sessions.averageHeartRate(average) }}
               }
             </p>
             @if (row.wasInterrupted) {
-              <p>Nagranie przerwane. Może brakować ostatnich sekund.</p>
+              <p>{{ texts().sessions.interrupted }}</p>
             }
-            <div
-              class="actions"
-              role="group"
-              [attr.aria-label]="'Sesja ' + (row.session.startedAtMs | date: 'dd.MM.yyyy, HH:mm')"
-            >
+            <div class="actions" role="group" [attr.aria-label]="texts().sessions.actionsFor(date)">
               <button
                 type="button"
                 [disabled]="isBusy()"
                 (click)="export(row.session, 'heart-rate')"
               >
-                Tętno i odstępy (CSV)
+                {{ texts().sessions.exportHeartRate }}
               </button>
               @if (row.session.hasEcg) {
                 <button type="button" [disabled]="isBusy()" (click)="export(row.session, 'ecg')">
-                  EKG (CSV)
+                  {{ texts().sessions.exportEcg }}
                 </button>
               }
               <button
@@ -49,20 +49,17 @@
                 [disabled]="isBusy()"
                 (click)="delete(row.session)"
               >
-                Usuń
+                {{ texts().sessions.delete }}
               </button>
             </div>
           }
         </li>
       } @empty {
-        <li>Nie ma jeszcze żadnych sesji. Połącz czujnik i naciśnij Nagrywaj.</li>
+        <li>{{ texts().sessions.empty }}</li>
       }
     </ul>
   }
 </main>
 <footer>
-  <p>
-    Sesje są tylko w tej przeglądarce, bez szyfrowania. Wyczyszczenie danych witryny je usuwa,
-    dlatego ważne nagrania wyeksportuj. To nie jest wyrób medyczny.
-  </p>
+  <p>{{ texts().sessions.footer }}</p>
 </footer>

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { WEB_BLUETOOTH } from '../../shared/browser-tokens';
+import { provideLanguage } from '../../testing/fixed-language';
 import { FakePolarSensor } from '../../testing/fake-polar-sensor';
 import { LiveMonitorPage } from './live-monitor-page';
 
@@ -16,7 +17,11 @@ describe('LiveMonitorPage', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     sensor = new FakePolarSensor();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: WEB_BLUETOOTH, useValue: sensor.asBluetooth() }],
+      providers: [
+        provideRouter([]),
+        provideLanguage('pl'),
+        { provide: WEB_BLUETOOTH, useValue: sensor.asBluetooth() },
+      ],
     });
     fixture = TestBed.createComponent(LiveMonitorPage);
     page = fixture.nativeElement as HTMLElement;
@@ -35,7 +40,8 @@ describe('LiveMonitorPage', () => {
 
   const rate = (): string => page.querySelector('app-heart-rate-display strong')?.textContent ?? '';
   const status = (): string => page.querySelector('[role=status]')?.textContent ?? '';
-  const button = (): HTMLButtonElement | null => page.querySelector('button');
+  const button = (): HTMLButtonElement | null =>
+    page.querySelector('app-connection-controls button');
 
   async function goLive(): Promise<void> {
     button()?.click();
@@ -111,6 +117,17 @@ describe('LiveMonitorPage', () => {
       await advance(6_000);
       expect(rate()).toContain('brak danych');
     });
+  });
+
+  it('changes the language without touching the measurement', async () => {
+    await goLive();
+    page.querySelector<HTMLButtonElement>('app-language-switch button')?.click();
+    await advance(10);
+    expect(status()).toContain('Live');
+    expect(rate()).toBe('72');
+    expect(page.textContent).toContain('Last interval: 1000 ms');
+    expect(page.textContent).not.toMatch(/[ąćęłńśźż]/i);
+    expect(sensor.connectCount).toBe(1);
   });
 
   it('clears the screen after stopping', async () => {

@@ -1,6 +1,6 @@
 # HRMonitor
 
-Real-time heart rhythm monitor for the Polar H10 and Polar Verity Sense. It shows live heart rate, the ECG trace, the time between beats and heart rate variability (RMSSD and SDNN over the last minute), and can be installed as an app (PWA). The interface is in Polish.
+Real-time heart rhythm monitor for the Polar H10 and Polar Verity Sense. It shows live heart rate, the ECG trace, the time between beats and heart rate variability (RMSSD and SDNN over the last minute), and can be installed as an app (PWA). The interface is in Polish and English.
 
 This is not a medical device and does not diagnose anything. Heart data never leaves the device. It is saved only while you record a session, unencrypted in the browser's own storage (IndexedDB). Clearing the site's data deletes recorded sessions, so export the ones you want to keep.
 
@@ -32,10 +32,11 @@ Then open http://localhost:4200.
 
 ## Documentation
 
-| Document                                     | Content                                                          |
-| -------------------------------------------- | ---------------------------------------------------------------- |
-| [Instrukcja użytkownika](docs/instrukcja.md) | Using the app, pairing, recording and troubleshooting, in Polish |
-| [Architecture](docs/architecture.md)         | Structure, data flow, states and design decisions                |
-| [Sensors](docs/sensors.md)                   | Bluetooth protocol, reconnecting, pairing, adding a sensor       |
-| [Recorded data](docs/data.md)                | Storage and the CSV file format                                  |
-| [Development](docs/development.md)           | Commands, conventions, tests, CI and hosting                     |
+| Document                                     | Content                                                    |
+| -------------------------------------------- | ---------------------------------------------------------- |
+| [User guide](docs/user-guide.md)             | Using the app, pairing, recording and troubleshooting      |
+| [Instrukcja użytkownika](docs/instrukcja.md) | The user guide in Polish                                   |
+| [Architecture](docs/architecture.md)         | Structure, data flow, states and design decisions          |
+| [Sensors](docs/sensors.md)                   | Bluetooth protocol, reconnecting, pairing, adding a sensor |
+| [Recorded data](docs/data.md)                | Storage and the CSV file format                            |
+| [Development](docs/development.md)           | Commands, conventions, tests, CI and hosting               |

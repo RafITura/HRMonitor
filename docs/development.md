@@ -27,10 +27,18 @@ To format: `npx prettier --write --end-of-line auto src docs README.md`. The opt
 ## Conventions
 
 - Standalone components with `OnPush`, signals and the `@if`/`@for` syntax. TypeScript is strict and `any` is a lint error.
-- Texts on screen are in Polish. Code, comments and technical documents are in English.
+- Texts on screen are in Polish and English, in `src/app/i18n`. Code, comments and technical documents are in English.
 - Screens do not use Bluetooth or IndexedDB directly. They go through `PolarConnection` and `SessionDatabase`.
 - Every asynchronous Bluetooth step has a time limit (`withTimeout`).
 - Errors are logged and shown in plain words. Never log heart data.
+
+## Texts and languages
+
+To add or change a text, edit `polish-texts.ts` and `english-texts.ts`, and use it in a template as `texts().live.connect`. Texts with values are functions. The build fails when a language lacks a text.
+
+To add a language, create its file with the type `Texts`, then add it to `TEXTS` and `isLanguage` in `language-service.ts`. The switch in `language-switch.ts` offers one other language, so a third one needs a list there.
+
+The page description and `manifest.webmanifest` are static and in Polish only.
 
 ## Tests
 
@@ -38,6 +46,7 @@ Tests run in Vitest with jsdom and sit next to the code as `*.spec.ts`.
 
 - **`FakePolarSensor`** replaces the Web Bluetooth objects. It can refuse commands (`nextStatuses`), not answer (`null`), hang up (`hangsUpOnStart`) and fail to connect (`failingConnects`).
 - **`fake-indexeddb`** runs the real storage code in memory.
+- **`provideLanguage('pl')`** fixes the language, so that tests do not depend on the computer.
 - Fake timers cover reconnecting and time limits.
 
 Tests cannot show how a real sensor behaves. After changing `src/app/sensors`, check with an H10 and a Verity Sense:

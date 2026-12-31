@@ -1,10 +1,13 @@
 <header>
   <h1>HRMonitor</h1>
-  <app-connection-controls
-    [phase]="connection.phase()"
-    (connectRequested)="connection.connect()"
-    (stopRequested)="connection.stop()"
-  />
+  <div class="controls">
+    <app-language-switch />
+    <app-connection-controls
+      [phase]="connection.phase()"
+      (connectRequested)="connection.connect()"
+      (stopRequested)="connection.stop()"
+    />
+  </div>
 </header>
 <main>
   <app-connection-banner [message]="message()" [batteryPercent]="connection.batteryPercent()" />
@@ -17,9 +20,5 @@
   <app-variability-display [variability]="signals.variability()" />
 </main>
 <footer>
-  <p>
-    Zanim zdejmiesz czujnik, naciśnij Zatrzymaj. Inaczej może on zużywać baterię. Dane zapisują się
-    tylko po naciśnięciu Nagrywaj, na tym urządzeniu, i nie są nigdzie wysyłane. To nie jest wyrób
-    medyczny.
-  </p>
+  <p>{{ texts().live.footer }}</p>
 </footer>

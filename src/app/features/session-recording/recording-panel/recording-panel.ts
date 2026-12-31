@@ -1,17 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { LanguageService } from '../../../i18n/language-service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { interval, map } from 'rxjs';
 import { formatDuration } from '../../../shared/duration';
-import { RecordingProblem, SessionRecorder } from '../session-recorder';
+import { SessionRecorder } from '../session-recorder';
 
 const CLOCK_TICK_MS = 500;
-
-const PROBLEM_TEXTS: Readonly<Record<RecordingProblem, string>> = {
-  'storage-full':
-    'Nagrywanie przerwane, bo zabrakło miejsca na urządzeniu. Usuń stare sesje i zacznij ponownie.',
-  'storage-failed': 'Nagrywanie przerwane, bo nie udało się zapisać danych na urządzeniu.',
-};
 
 @Component({
   selector: 'app-recording-panel',
@@ -20,13 +15,15 @@ const PROBLEM_TEXTS: Readonly<Record<RecordingProblem, string>> = {
     <div class="actions">
       @if (elapsed(); as time) {
         <button type="button" [disabled]="recorder.state() !== 'recording'" (click)="finish()">
-          Zakończ nagranie
+          {{ texts().recording.finish }}
         </button>
-        <span class="time">Nagrywanie {{ time }}</span>
+        <span class="time">{{ texts().recording.elapsed(time) }}</span>
       } @else {
-        <button type="button" [disabled]="!recorder.canStart()" (click)="start()">Nagrywaj</button>
+        <button type="button" [disabled]="!recorder.canStart()" (click)="start()">
+          {{ texts().recording.start }}
+        </button>
       }
-      <a routerLink="/sesje">Zapisane sesje</a>
+      <a routerLink="/sesje">{{ texts().recording.savedSessions }}</a>
     </div>
     <p role="alert">{{ problemText() }}</p>
   `,
@@ -34,6 +31,7 @@ const PROBLEM_TEXTS: Readonly<Record<RecordingProblem, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecordingPanel {
+  protected readonly texts = inject(LanguageService).texts;
   protected readonly recorder = inject(SessionRecorder);
   private readonly nowMs = toSignal(interval(CLOCK_TICK_MS).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
@@ -45,7 +43,7 @@ export class RecordingPanel {
   });
   protected readonly problemText = computed(() => {
     const problem = this.recorder.problem();
-    return problem && PROBLEM_TEXTS[problem];
+    return problem && this.texts().recording.problems[problem];
   });
 
   protected start(): void {
