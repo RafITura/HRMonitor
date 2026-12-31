@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { ConnectionPhase } from '../../../sensors/polar-h10/polar-h10-connection';
+import { ConnectionPhase } from '../../../sensors/polar/polar-connection';
 
 @Component({
   selector: 'app-connection-controls',
@@ -19,7 +19,7 @@ import { ConnectionPhase } from '../../../sensors/polar-h10/polar-h10-connection
         [disabled]="phase() === 'unsupported'"
         (click)="connectRequested.emit()"
       >
-        Połącz z H10
+        Połącz czujnik
       </button>
     }
   `,

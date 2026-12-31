@@ -55,6 +55,7 @@ describe('SessionsPage', () => {
     expect(text).toContain('02.01.2027, 09:05');
     expect(text).toContain('2:05');
     expect(text).toContain('72 bpm');
+    expect(text).toContain('Polar H10');
     expect(text).not.toContain('przerwane');
   });
 
@@ -63,6 +64,11 @@ describe('SessionsPage', () => {
     const text = (await open()).textContent;
     expect(text).toContain('Nagranie przerwane');
     expect(text).not.toContain('EKG (CSV)');
+  });
+
+  it('names the sensor', async () => {
+    database.list.mockResolvedValue([{ ...finished, modelId: 'verity-sense', hasEcg: false }]);
+    expect((await open()).textContent).toContain('Polar Verity Sense');
   });
 
   it('explains an empty list', async () => {

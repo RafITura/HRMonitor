@@ -8,7 +8,7 @@ function beatsFrom(intervalsMs: readonly number[], startMs = 0): Beat[] {
   let receivedAtMs = startMs;
   return intervalsMs.map((intervalMs) => {
     receivedAtMs += intervalMs;
-    return { receivedAtMs, intervalMs };
+    return { receivedAtMs, intervalMs, isReliable: true };
   });
 }
 
@@ -63,6 +63,14 @@ describe('measureVariability', () => {
   it('leaves out intervals that a heart is unlikely to produce', () => {
     const beats = beatsFrom([...steady(20, 800), 2_400, 200, ...steady(20, 800)]);
     expect(measure(beats)).toEqual({ rmssdMs: 0, sdnnMs: 0 });
+  });
+
+  it('leaves out unreliable beats and does not compare across them', () => {
+    const beats = beatsFrom([...steady(20, 800), 1_200, ...steady(20, 900)]).map((beat) => ({
+      ...beat,
+      isReliable: beat.intervalMs !== 1_200,
+    }));
+    expect(measure(beats)?.rmssdMs).toBe(0);
   });
 
   it('keeps early and late beats that are plausible', () => {

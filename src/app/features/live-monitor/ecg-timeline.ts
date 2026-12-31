@@ -1,5 +1,5 @@
-import { ecgSampleStepMs } from '../../sensors/polar-h10/ecg-sample-step';
-import { EcgFrame } from '../../sensors/polar-h10/polar-measurement-data';
+import { ecgSampleStepMs } from '../../sensors/polar/ecg-sample-step';
+import { EcgFrame } from '../../sensors/polar/polar-measurement-data';
 
 export interface EcgSample {
   /** Sensor clock, in milliseconds. */

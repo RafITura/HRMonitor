@@ -1,3 +1,6 @@
+import { PulseInterval } from '../../sensors/polar/polar-measurement-data';
+import { PolarModelId } from '../../sensors/polar/polar-model';
+
 /** All times are wall clock milliseconds, because `performance.now` may pause while asleep. */
 export interface RecordedSession {
   readonly id: string;
@@ -7,6 +10,8 @@ export interface RecordedSession {
   readonly lastSavedAtMs: number;
   readonly averageBeatsPerMinute: number | null;
   readonly hasEcg: boolean;
+  /** Missing in sessions from before other sensors than the H10 were supported. */
+  readonly modelId?: PolarModelId;
 }
 
 export interface RecordedHeartRate {
@@ -23,6 +28,12 @@ export interface RecordedEcgFrame {
   readonly microvolts: Int32Array;
 }
 
+/** Pulse intervals that arrived together, oldest first. */
+export interface RecordedPulseIntervals {
+  readonly receivedAtMs: number;
+  readonly intervals: readonly PulseInterval[];
+}
+
 export type RecordedEventType = 'started' | 'connection-lost' | 'connection-restored' | 'finished';
 
 export interface RecordedEvent {
@@ -36,6 +47,8 @@ export interface SessionChunk {
   readonly index: number;
   readonly heartRate: readonly RecordedHeartRate[];
   readonly ecg: readonly RecordedEcgFrame[];
+  /** Missing in sessions from before the Verity Sense was supported. */
+  readonly pulseIntervals?: readonly RecordedPulseIntervals[];
   readonly events: readonly RecordedEvent[];
 }
 

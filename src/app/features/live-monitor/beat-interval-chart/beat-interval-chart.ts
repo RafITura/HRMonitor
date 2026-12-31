@@ -34,7 +34,9 @@ export class BeatIntervalChart {
     plotBeatIntervals(this.beats(), this.nowMs(), BEAT_HISTORY_MS),
   );
   protected readonly lastIntervalMs = computed(() => {
-    const last = this.beats().at(-1);
+    const last = this.beats()
+      .filter((beat) => beat.isReliable)
+      .at(-1);
     return last ? Math.round(last.intervalMs) : null;
   });
 }

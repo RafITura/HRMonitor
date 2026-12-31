@@ -10,13 +10,15 @@
   <app-connection-banner [message]="message()" [batteryPercent]="connection.batteryPercent()" />
   <app-recording-panel />
   <app-heart-rate-display [beatsPerMinute]="signals.beatsPerMinute()" />
-  <app-ecg-chart [timeline]="signals.ecg" [status]="connection.ecgStatus()" />
+  @if (showsEcg()) {
+    <app-ecg-chart [timeline]="signals.ecg" [status]="connection.streamStatus()" />
+  }
   <app-beat-interval-chart [beats]="signals.beats()" [nowMs]="signals.nowMs()" />
   <app-variability-display [variability]="signals.variability()" />
 </main>
 <footer>
   <p>
-    Zanim zdejmiesz pasek, naciśnij Zatrzymaj. Inaczej H10 może zużywać baterię. Dane zapisują się
+    Zanim zdejmiesz czujnik, naciśnij Zatrzymaj. Inaczej może on zużywać baterię. Dane zapisują się
     tylko po naciśnięciu Nagrywaj, na tym urządzeniu, i nie są nigdzie wysyłane. To nie jest wyrób
     medyczny.
   </p>

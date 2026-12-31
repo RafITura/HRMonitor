@@ -1,15 +1,20 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { interval, map } from 'rxjs';
-import { HeartRateMeasurement } from '../../sensors/polar-h10/heart-rate-measurement';
-import { ConnectionPhase, PolarH10Connection } from '../../sensors/polar-h10/polar-h10-connection';
+import { HeartRateMeasurement } from '../../sensors/polar/heart-rate-measurement';
+import { ConnectionPhase, PolarConnection } from '../../sensors/polar/polar-connection';
+import { PulseInterval, isReliable } from '../../sensors/polar/polar-measurement-data';
 import { measureVariability } from './beat-variability';
 import { EcgTimeline } from './ecg-timeline';
 
 export interface Beat {
   readonly receivedAtMs: number;
   readonly intervalMs: number;
+  /** Unreliable beats only mark where the rhythm is unknown. They are not shown or measured. */
+  readonly isReliable: boolean;
 }
+
+type BeatInterval = Omit<Beat, 'receivedAtMs'>;
 
 interface TimedMeasurement {
   readonly receivedAtMs: number;
@@ -19,14 +24,15 @@ interface TimedMeasurement {
 export type SignalQuality = 'waiting' | 'live' | 'no-contact' | 'stale';
 
 export const BEAT_HISTORY_MS = 60_000;
-/** The H10 reports about once a second, so a longer silence means that the signal is lost. */
-const STALE_AFTER_MS = 4_000;
+const DEFAULT_STALE_AFTER_MS = 4_000;
+/** Beat intervals count as recent when one of this many last beats is usable. */
+const RECENT_BEATS = 5;
 const CLOCK_TICK_MS = 500;
 
 /** Turns the raw sensor streams into what the live screen shows. */
 @Injectable()
 export class LiveSignalStore {
-  private readonly connection = inject(PolarH10Connection);
+  private readonly connection = inject(PolarConnection);
   private readonly latest = signal<TimedMeasurement | null>(null);
   private readonly beatHistory = signal<readonly Beat[]>([]);
 
@@ -36,12 +42,19 @@ export class LiveSignalStore {
   });
   readonly beats = this.beatHistory.asReadonly();
 
+  readonly hasRecentBeats = computed(() =>
+    this.beats()
+      .slice(-RECENT_BEATS)
+      .some((beat) => beat.isReliable),
+  );
+
   readonly quality = computed<SignalQuality>(() => {
     const latest = this.latest();
     if (!latest) {
       return 'waiting';
     }
-    if (this.nowMs() - latest.receivedAtMs > STALE_AFTER_MS) {
+    const staleAfterMs = this.connection.model()?.longestHeartRateGapMs ?? DEFAULT_STALE_AFTER_MS;
+    if (this.nowMs() - latest.receivedAtMs > staleAfterMs) {
       return 'stale';
     }
     const { beatsPerMinute, hasSkinContact } = latest.measurement;
@@ -68,6 +81,10 @@ export class LiveSignalStore {
       .pipe(takeUntilDestroyed())
       .subscribe((frame) => this.ecg.append(frame, performance.now()));
 
+    this.connection.pulseIntervals$
+      .pipe(takeUntilDestroyed())
+      .subscribe((intervals) => this.addBeats(intervals.map(fromPulse), performance.now()));
+
     toObservable(this.connection.phase)
       .pipe(takeUntilDestroyed())
       .subscribe((phase) => this.forgetOldData(phase));
@@ -85,7 +102,14 @@ export class LiveSignalStore {
 
   private addMeasurement(measurement: HeartRateMeasurement, receivedAtMs: number): void {
     this.latest.set({ receivedAtMs, measurement });
-    const added = toBeats(measurement.beatIntervalsMs, receivedAtMs);
+    this.addBeats(
+      measurement.beatIntervalsMs.map((intervalMs) => ({ intervalMs, isReliable: true })),
+      receivedAtMs,
+    );
+  }
+
+  private addBeats(intervals: readonly BeatInterval[], receivedAtMs: number): void {
+    const added = toBeats(intervals, receivedAtMs);
     this.beatHistory.update((beats) => [
       ...beats.filter((beat) => beat.receivedAtMs >= receivedAtMs - BEAT_HISTORY_MS),
       ...added,
@@ -94,9 +118,14 @@ export class LiveSignalStore {
 }
 
 /** The last interval ended now; earlier ones ended one following interval sooner each. */
-function toBeats(intervalsMs: readonly number[], receivedAtMs: number): Beat[] {
-  return intervalsMs.map((intervalMs, index) => ({
-    intervalMs,
-    receivedAtMs: receivedAtMs - intervalsMs.slice(index + 1).reduce((sum, ms) => sum + ms, 0),
+function toBeats(intervals: readonly BeatInterval[], receivedAtMs: number): Beat[] {
+  return intervals.map((interval, index) => ({
+    ...interval,
+    receivedAtMs:
+      receivedAtMs - intervals.slice(index + 1).reduce((sum, next) => sum + next.intervalMs, 0),
   }));
+}
+
+function fromPulse(interval: PulseInterval): BeatInterval {
+  return { intervalMs: interval.intervalMs, isReliable: isReliable(interval) };
 }

@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatDuration } from '../../shared/duration';
+import { polarModelName } from '../../sensors/polar/polar-model';
 import { RecordedSession } from '../session-recording/recorded-session';
 import { SessionDatabase } from '../session-recording/session-database';
 import { SessionRecorder } from '../session-recording/session-recorder';
@@ -41,6 +42,7 @@ export class SessionsPage {
     const sessions = this.sessions.hasValue() ? this.sessions.value() : [];
     return sessions.map((session) => ({
       session,
+      modelName: polarModelName(session.modelId ?? 'h10'),
       isActive: session.id === activeSessionId,
       wasInterrupted: session.endedAtMs === null && session.id !== activeSessionId,
       duration: formatDuration((session.endedAtMs ?? session.lastSavedAtMs) - session.startedAtMs),

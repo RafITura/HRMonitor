@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
 import { TestBed } from '@angular/core/testing';
 import { IDBFactory } from 'fake-indexeddb';
-import { PolarH10Connection } from '../../sensors/polar-h10/polar-h10-connection';
+import { PolarConnection } from '../../sensors/polar/polar-connection';
 import { INDEXED_DB, WEB_BLUETOOTH } from '../../shared/browser-tokens';
-import { FakeH10 } from '../../testing/fake-h10';
+import { FakePolarSensor } from '../../testing/fake-polar-sensor';
 import { SessionDatabase } from './session-database';
 import { SAVE_INTERVAL_MS, SessionRecorder } from './session-recorder';
 
@@ -11,8 +11,8 @@ const START_MS = Date.UTC(2027, 0, 1, 12);
 const ECG_FRAME = [...Array<number>(10).fill(0), 0xff, 0xff, 0xff];
 
 describe('SessionRecorder', () => {
-  let sensor: FakeH10;
-  let connection: PolarH10Connection;
+  let sensor: FakePolarSensor;
+  let connection: PolarConnection;
   let database: SessionDatabase;
   let recorder: SessionRecorder;
 
@@ -20,14 +20,14 @@ describe('SessionRecorder', () => {
     vi.useFakeTimers({ now: START_MS });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    sensor = new FakeH10();
+    sensor = new FakePolarSensor();
     TestBed.configureTestingModule({
       providers: [
         { provide: WEB_BLUETOOTH, useValue: sensor.asBluetooth() },
         { provide: INDEXED_DB, useValue: new IDBFactory() },
       ],
     });
-    connection = TestBed.inject(PolarH10Connection);
+    connection = TestBed.inject(PolarConnection);
     database = TestBed.inject(SessionDatabase);
     recorder = TestBed.inject(SessionRecorder);
     void connection.connect();
@@ -55,7 +55,7 @@ describe('SessionRecorder', () => {
     expect(recorder.state()).toBe('recording');
     sensor.heartRate.notify([0x10, 60, 0x00, 0x04]);
     sensor.heartRate.notify([0x00, 70]);
-    sensor.ecgData.notify(ECG_FRAME);
+    sensor.streamData.notify(ECG_FRAME);
     await settle(recorder.finish());
 
     expect(recorder.state()).toBe('idle');
@@ -71,6 +71,24 @@ describe('SessionRecorder', () => {
     expect(chunks.flatMap((chunk) => chunk.events).map((event) => event.type)).toEqual([
       'started',
       'finished',
+    ]);
+  });
+
+  it('saves the sensor model and pulse intervals', async () => {
+    await settle(connection.stop());
+    sensor.name = 'Polar Sense 12345678';
+    void connection.connect();
+    await advance(100);
+    await settle(recorder.start());
+    sensor.streamData.notify([3, ...Array<number>(9).fill(0), 72, 0x20, 0x03, 10, 0, 1]);
+    await settle(recorder.finish());
+
+    const [session] = await settle(database.list());
+    expect(session.modelId).toBe('verity-sense');
+    const chunks = await settle(database.readChunks(session.id));
+    const batches = chunks.flatMap((chunk) => chunk.pulseIntervals ?? []);
+    expect(batches.flatMap((batch) => batch.intervals)).toEqual([
+      { intervalMs: 800, errorEstimateMs: 10, hasMovement: true },
     ]);
   });
 

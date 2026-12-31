@@ -18,7 +18,7 @@
             <p>Nagrywanie trwa.</p>
           } @else {
             <p>
-              Czas: {{ row.duration }}
+              {{ row.modelName }} · Czas: {{ row.duration }}
               @if (row.session.averageBeatsPerMinute; as average) {
                 · Średnie tętno: {{ average | number: '1.0-0' }} bpm
               }
@@ -55,7 +55,7 @@
           }
         </li>
       } @empty {
-        <li>Nie ma jeszcze żadnych sesji. Połącz się z H10 i naciśnij Nagrywaj.</li>
+        <li>Nie ma jeszcze żadnych sesji. Połącz czujnik i naciśnij Nagrywaj.</li>
       }
     </ul>
   }

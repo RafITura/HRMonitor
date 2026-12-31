@@ -1,7 +1,7 @@
 import { DOCUMENT, DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Subscription, filter, fromEvent, interval, merge } from 'rxjs';
-import { ConnectionPhase, PolarH10Connection } from '../../sensors/polar-h10/polar-h10-connection';
+import { ConnectionPhase, PolarConnection } from '../../sensors/polar/polar-connection';
 import { SessionDatabase } from './session-database';
 import { SessionDraft } from './session-draft';
 
@@ -15,7 +15,7 @@ export const SAVE_INTERVAL_MS = 10_000;
 /** Records the sensor data to this device. It keeps recording when the screen changes. */
 @Injectable({ providedIn: 'root' })
 export class SessionRecorder {
-  private readonly connection = inject(PolarH10Connection);
+  private readonly connection = inject(PolarConnection);
   private readonly database = inject(SessionDatabase);
   private readonly document = inject(DOCUMENT);
 
@@ -41,10 +41,11 @@ export class SessionRecorder {
   }
 
   async start(): Promise<void> {
-    if (!this.canStart()) {
+    const model = this.connection.model();
+    if (!model || !this.canStart()) {
       return;
     }
-    const draft = new SessionDraft(crypto.randomUUID(), Date.now());
+    const draft = new SessionDraft(crypto.randomUUID(), Date.now(), model.id);
     this.problemState.set(null);
     this.recorderState.set('starting');
     this.draft.set(draft);
@@ -85,6 +86,11 @@ export class SessionRecorder {
     );
     this.subscriptions.add(
       this.connection.ecg$.subscribe((frame) => draft.addEcg(frame, Date.now())),
+    );
+    this.subscriptions.add(
+      this.connection.pulseIntervals$.subscribe((intervals) =>
+        draft.addPulseIntervals(intervals, Date.now()),
+      ),
     );
     // A hidden page may be closed by the system without any further notice.
     this.subscriptions.add(

@@ -11,7 +11,7 @@ const TONE_ICONS: Readonly<Record<MessageTone, string>> = { info: 'i', good: 'âœ
       <span>{{ message().text }}</span>
     </p>
     @if (batteryPercent(); as percent) {
-      <p class="battery">Bateria H10: {{ percent }}%</p>
+      <p class="battery">Bateria czujnika: {{ percent }}%</p>
     }
   `,
   styleUrl: './connection-banner.scss',

@@ -46,15 +46,29 @@ describe('heartRateCsv', () => {
     ).join('');
     expect(csv).toBe(
       [
-        'time,elapsed_ms,event,beats_per_minute,skin_contact,beat_interval_ms',
-        '2027-01-01T12:00:00.000Z,0,started,,,',
-        '2027-01-01T12:00:01.000Z,1000,,72,true,800.0',
-        '2027-01-01T12:00:01.000Z,1000,,72,true,812.5',
-        '2027-01-01T12:00:02.000Z,2000,,73,,',
-        '2027-01-01T12:00:03.000Z,3000,finished,,,',
+        'time,elapsed_ms,event,beats_per_minute,skin_contact,beat_interval_ms,interval_error_ms,movement',
+        '2027-01-01T12:00:00.000Z,0,started,,,,,',
+        '2027-01-01T12:00:01.000Z,1000,,72,true,800.0,,',
+        '2027-01-01T12:00:01.000Z,1000,,72,true,812.5,,',
+        '2027-01-01T12:00:02.000Z,2000,,73,,,,',
+        '2027-01-01T12:00:03.000Z,3000,finished,,,,,',
         '',
       ].join('\n'),
     );
+  });
+});
+
+describe('heartRateCsv for an optical sensor', () => {
+  it('writes pulse intervals with their error and movement', () => {
+    const intervals = [
+      { intervalMs: 810, errorEstimateMs: 12, hasMovement: false },
+      { intervalMs: 650, errorEstimateMs: 300, hasMovement: true },
+    ];
+    const pulseIntervals = [{ receivedAtMs: START_MS + 500, intervals }];
+    expect(heartRateCsv([chunk({ pulseIntervals })], START_MS).slice(1)).toEqual([
+      '2027-01-01T12:00:00.500Z,500,,,,810,12,false\n',
+      '2027-01-01T12:00:00.500Z,500,,,,650,300,true\n',
+    ]);
   });
 });
 

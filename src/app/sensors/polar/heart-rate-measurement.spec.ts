@@ -1,4 +1,4 @@
-import { dataView } from '../../testing/fake-h10';
+import { dataView } from '../../testing/fake-polar-sensor';
 import { parseHeartRateMeasurement } from './heart-rate-measurement';
 
 describe('parseHeartRateMeasurement', () => {

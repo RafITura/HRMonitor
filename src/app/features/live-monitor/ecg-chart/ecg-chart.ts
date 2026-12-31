@@ -9,13 +9,13 @@ import {
   input,
   viewChild,
 } from '@angular/core';
-import { EcgStatus } from '../../../sensors/polar-h10/polar-h10-connection';
+import { StreamStatus } from '../../../sensors/polar/polar-connection';
 import { EcgTimeline } from '../ecg-timeline';
 import { EcgChartColors, INITIAL_VOLTAGE_RANGE, drawEcg, followVoltage } from './ecg-renderer';
 
 const VISIBLE_MS = 5_000;
 
-const STATUS_TEXT: Readonly<Record<EcgStatus, string>> = {
+const STATUS_TEXT: Readonly<Record<StreamStatus, string>> = {
   off: 'EKG wyłączone',
   starting: 'Włączanie EKG',
   streaming: 'Siatka: 0,2 s w poziomie, 0,5 mV w pionie',
@@ -34,7 +34,7 @@ const STATUS_TEXT: Readonly<Record<EcgStatus, string>> = {
 })
 export class EcgChart {
   readonly timeline = input.required<EcgTimeline>();
-  readonly status = input.required<EcgStatus>();
+  readonly status = input.required<StreamStatus>();
 
   protected readonly statusText = computed(() => STATUS_TEXT[this.status()]);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');

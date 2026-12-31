@@ -1,11 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { WEB_BLUETOOTH } from '../../shared/browser-tokens';
-import { FakeH10 } from '../../testing/fake-h10';
+import { FakePolarSensor } from '../../testing/fake-polar-sensor';
 import { LiveMonitorPage } from './live-monitor-page';
 
 describe('LiveMonitorPage', () => {
-  let sensor: FakeH10;
+  let sensor: FakePolarSensor;
   let fixture: ComponentFixture<LiveMonitorPage>;
   let page: HTMLElement;
 
@@ -14,7 +14,7 @@ describe('LiveMonitorPage', () => {
     // jsdom has no canvas, and the drawing itself is not under test here.
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    sensor = new FakeH10();
+    sensor = new FakePolarSensor();
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: WEB_BLUETOOTH, useValue: sensor.asBluetooth() }],
     });
@@ -82,11 +82,42 @@ describe('LiveMonitorPage', () => {
     expect(rate()).toContain('brak danych');
   });
 
+  describe('with a Verity Sense', () => {
+    const PPI_HEADER = [3, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const interval = (flags: number): number[] => [72, 0x20, 0x03, 10, 0, flags];
+
+    beforeEach(() => {
+      sensor.name = 'Polar Sense 12345678';
+    });
+
+    it('shows pulse intervals instead of ECG, without those disturbed by movement', async () => {
+      await goLive();
+      expect(page.querySelector('app-ecg-chart')).toBeNull();
+      expect(rate()).toBe('72');
+      expect(page.querySelectorAll('circle')).toHaveLength(0);
+      expect(status()).toContain('bez ruchu');
+
+      sensor.streamData.notify([...PPI_HEADER, ...interval(0), ...interval(1)]);
+      await advance(500);
+      expect(page.querySelectorAll('circle')).toHaveLength(1);
+      expect(page.textContent).toContain('Ostatni odstęp: 800 ms');
+      expect(status()).toContain('Na żywo');
+    });
+
+    it('accepts heart rate that is updated every 5 seconds', async () => {
+      await goLive();
+      await advance(6_000);
+      expect(rate()).toBe('72');
+      await advance(6_000);
+      expect(rate()).toContain('brak danych');
+    });
+  });
+
   it('clears the screen after stopping', async () => {
     await goLive();
     button()?.click();
     await advance(10);
-    expect(button()?.textContent).toContain('Połącz z H10');
+    expect(button()?.textContent).toContain('Połącz czujnik');
     expect(rate()).toContain('brak danych');
     expect(page.querySelectorAll('circle')).toHaveLength(0);
   });

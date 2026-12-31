@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { PolarH10Connection } from '../../sensors/polar-h10/polar-h10-connection';
+import { PolarConnection } from '../../sensors/polar/polar-connection';
 import { RecordingPanel } from '../session-recording/recording-panel/recording-panel';
 import { BeatIntervalChart } from './beat-interval-chart/beat-interval-chart';
 import { ConnectionBanner } from './connection-banner/connection-banner';
@@ -27,14 +27,19 @@ import { VariabilityDisplay } from './variability-display/variability-display';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LiveMonitorPage {
-  protected readonly connection = inject(PolarH10Connection);
+  protected readonly connection = inject(PolarConnection);
   protected readonly signals = inject(LiveSignalStore);
+
+  protected readonly showsEcg = computed(() => this.connection.model()?.stream !== 'ppi');
 
   protected readonly message = computed(() =>
     describeConnection({
       phase: this.connection.phase(),
       quality: this.signals.quality(),
-      ecgStatus: this.connection.ecgStatus(),
+      modelId: this.connection.model()?.id ?? null,
+      streamStatus: this.connection.streamStatus(),
+      streamFailure: this.connection.streamFailure(),
+      hasRecentBeats: this.signals.hasRecentBeats(),
       problem: this.connection.problem(),
     }),
   );

@@ -1,11 +1,13 @@
-import { ecgSampleStepMs } from '../../sensors/polar-h10/ecg-sample-step';
+import { ecgSampleStepMs } from '../../sensors/polar/ecg-sample-step';
 import {
   RecordedEvent,
   RecordedHeartRate,
+  RecordedPulseIntervals,
   SessionChunk,
 } from '../session-recording/recorded-session';
 
-const HEART_RATE_HEADER = 'time,elapsed_ms,event,beats_per_minute,skin_contact,beat_interval_ms';
+const HEART_RATE_HEADER =
+  'time,elapsed_ms,event,beats_per_minute,skin_contact,beat_interval_ms,interval_error_ms,movement';
 const ECG_HEADER = 'elapsed_ms,microvolts';
 
 interface TimedRow {
@@ -13,12 +15,16 @@ interface TimedRow {
   readonly row: string;
 }
 
-/** One row per beat interval, and one for each reading without intervals and each event. */
+/**
+ * One row per beat interval, and one for each reading without intervals and each event. The last
+ * two columns are only filled for optical sensors, which measure intervals from the pulse.
+ */
 export function heartRateCsv(chunks: readonly SessionChunk[], startedAtMs: number): string[] {
-  const rows = chunks.flatMap(({ heartRate, events }) =>
+  const rows = chunks.flatMap(({ heartRate, pulseIntervals = [], events }) =>
     [
       ...events.map((event) => eventRow(event, startedAtMs)),
       ...heartRate.flatMap((reading) => heartRateRows(reading, startedAtMs)),
+      ...pulseIntervals.flatMap((batch) => pulseRows(batch, startedAtMs)),
     ].sort((a, b) => a.atMs - b.atMs),
   );
   return [`${HEART_RATE_HEADER}\n`, ...rows.map(({ row }) => `${row}\n`)];
@@ -53,7 +59,7 @@ export function ecgCsv(chunks: readonly SessionChunk[], startedAtMs: number): st
 }
 
 function eventRow({ atMs, type }: RecordedEvent, startedAtMs: number): TimedRow {
-  return { atMs, row: `${timeCells(atMs, startedAtMs)},${type},,,` };
+  return { atMs, row: `${timeCells(atMs, startedAtMs)},${type},,,,,` };
 }
 
 function heartRateRows(reading: RecordedHeartRate, startedAtMs: number): TimedRow[] {
@@ -61,7 +67,15 @@ function heartRateRows(reading: RecordedHeartRate, startedAtMs: number): TimedRo
   const cells = `${timeCells(atMs, startedAtMs)},,${beatsPerMinute},${hasSkinContact ?? ''}`;
   const intervals =
     beatIntervalsMs.length > 0 ? beatIntervalsMs.map((intervalMs) => intervalMs.toFixed(1)) : [''];
-  return intervals.map((interval) => ({ atMs, row: `${cells},${interval}` }));
+  return intervals.map((interval) => ({ atMs, row: `${cells},${interval},,` }));
+}
+
+function pulseRows(batch: RecordedPulseIntervals, startedAtMs: number): TimedRow[] {
+  const { receivedAtMs: atMs, intervals } = batch;
+  return intervals.map(({ intervalMs, errorEstimateMs, hasMovement }) => ({
+    atMs,
+    row: `${timeCells(atMs, startedAtMs)},,,,${intervalMs},${errorEstimateMs},${hasMovement}`,
+  }));
 }
 
 function timeCells(atMs: number, startedAtMs: number): string {

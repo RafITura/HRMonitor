@@ -30,7 +30,7 @@ export function plotBeatIntervals(
   durationMs: number,
 ): BeatIntervalPlot {
   // A beat may be newer than the last clock tick, so it is pinned to the right edge.
-  const visible = beats.filter((beat) => beat.receivedAtMs > nowMs - durationMs);
+  const visible = beats.filter((beat) => beat.isReliable && beat.receivedAtMs > nowMs - durationMs);
   const intervals = visible.map((beat) => beat.intervalMs);
   const low = Math.min(DEFAULT_LOW_MS, ...intervals) - MARGIN_MS;
   const high = Math.max(DEFAULT_HIGH_MS, ...intervals) + MARGIN_MS;

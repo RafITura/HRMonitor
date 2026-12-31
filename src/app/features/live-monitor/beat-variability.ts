@@ -47,8 +47,8 @@ function areNeighbours(previous: Beat, beat: Beat): boolean {
   return isPlausible(previous) && isPlausible(beat) && unexplainedMs <= ARRIVAL_TOLERANCE_MS;
 }
 
-function isPlausible({ intervalMs }: Beat): boolean {
-  return intervalMs >= SHORTEST_INTERVAL_MS && intervalMs <= LONGEST_INTERVAL_MS;
+function isPlausible({ intervalMs, isReliable }: Beat): boolean {
+  return isReliable && intervalMs >= SHORTEST_INTERVAL_MS && intervalMs <= LONGEST_INTERVAL_MS;
 }
 
 function sum(values: readonly number[]): number {

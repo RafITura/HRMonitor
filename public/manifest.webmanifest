@@ -1,7 +1,7 @@
 {
   "name": "HRMonitor",
   "short_name": "HRMonitor",
-  "description": "Tętno, EKG i rytm serca na żywo z czujnika Polar H10.",
+  "description": "Tętno, EKG i rytm serca na żywo z czujników Polar H10 i Verity Sense.",
   "lang": "pl",
   "display": "standalone",
   "scope": "./",
