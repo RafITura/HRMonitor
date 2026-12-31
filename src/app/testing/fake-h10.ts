@@ -33,6 +33,8 @@ export class FakeH10 extends EventTarget {
   /** Status codes for the next ECG commands. Success when empty; `null` means no answer. */
   readonly nextStatuses: (number | null)[] = [];
   failingConnects = 0;
+  /** Behaves like an unpaired H10 in secure mode: accepts the ECG command, then disconnects. */
+  hangsUpOnEcg = false;
   connectCount = 0;
 
   readonly gatt = {
@@ -71,6 +73,9 @@ export class FakeH10 extends EventTarget {
     const status = this.nextStatuses.length > 0 ? this.nextStatuses.shift() : 0;
     if (status !== null && status !== undefined) {
       queueMicrotask(() => this.ecgControl.notify([0xf0, command[0], command[1], status, 0]));
+      if (this.hangsUpOnEcg) {
+        setTimeout(() => this.gatt.disconnect(), 5);
+      }
     }
   }
 

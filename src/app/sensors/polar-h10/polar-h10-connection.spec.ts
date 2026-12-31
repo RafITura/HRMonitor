@@ -67,6 +67,7 @@ describe('PolarH10Connection', () => {
   it('reconnects after a drop, and retries while the sensor is out of range', async () => {
     const connection = setUp(sensor.asBluetooth());
     await connect(connection);
+    await vi.advanceTimersByTimeAsync(11_000);
 
     sensor.failingConnects = 1;
     sensor.gatt.disconnect();
@@ -79,13 +80,51 @@ describe('PolarH10Connection', () => {
     expect(sensor.connectCount).toBe(3);
   });
 
+  it('falls back to heart rate when the sensor hangs up on the ECG request', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    sensor.hangsUpOnEcg = true;
+    await connect(connection);
+    expect(connection.phase()).toBe('reconnecting');
+    expect(connection.problem()).toBe('pairing-needed');
+
+    await vi.advanceTimersByTimeAsync(5_100);
+    expect(connection.phase()).toBe('connected');
+    expect(connection.ecgStatus()).toBe('unavailable');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sensor.connectCount).toBe(2);
+
+    await connection.stop();
+    expect(connection.problem()).toBeNull();
+  });
+
+  it('tries ECG again after a stop and a new connection', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    sensor.hangsUpOnEcg = true;
+    await connect(connection);
+    await connection.stop();
+    sensor.hangsUpOnEcg = false;
+    await connect(connection);
+    expect(connection.ecgStatus()).toBe('streaming');
+    expect(connection.problem()).toBeNull();
+  });
+
+  it('keeps ECG after a drop that follows a stable connection', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    await vi.advanceTimersByTimeAsync(11_000);
+    sensor.gatt.disconnect();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(connection.ecgStatus()).toBe('streaming');
+    expect(connection.problem()).toBeNull();
+  });
+
   it('does not duplicate readings after a reconnect', async () => {
     const connection = setUp(sensor.asBluetooth());
     let count = 0;
     connection.heartRate$.subscribe(() => count++);
     await connect(connection);
     sensor.gatt.disconnect();
-    await vi.advanceTimersByTimeAsync(1_500);
+    await vi.advanceTimersByTimeAsync(6_000);
     sensor.heartRate.notify([0x00, 72]);
     expect(count).toBe(1);
   });

@@ -15,8 +15,9 @@ describe('describeConnection', () => {
   it.each<[string, Partial<ConnectionSnapshot>, RegExp]>([
     ['lost data', { quality: 'stale' }, /przestał wysyłać/],
     ['no contact', { quality: 'no-contact' }, /Zwilż pasek/],
-    ['missing ECG', { ecgStatus: 'unavailable' }, /Nie udało się włączyć EKG/],
+    ['missing ECG', { ecgStatus: 'unavailable' }, /bez EKG/],
     ['a dropped connection', { phase: 'reconnecting' }, /ponownie/],
+    ['a refused connection', { phase: 'reconnecting', problem: 'pairing-needed' }, /parowanie/],
     ['ECG left on', { phase: 'idle', problem: 'ecg-may-be-running' }, /bateria/],
     ['an unsupported browser', { phase: 'unsupported' }, /Chrome/],
   ])('warns about %s', (_, change, text) => {

@@ -54,7 +54,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const limit = (p, ms, what) => Promise.race([p, sleep(ms).then(() => { throw new Error(what + " timed out"); })]);
 
 let device = null, control = null, active = false, run = 0, wake = null, answer = null;
-let lastHr = 0, info = {};
+let lastHr = 0, info = {}, linkedAt = 0, tryEcg = true, hint = "";
+const PAIR_HINT = " Add the H10 in your system Bluetooth settings and accept pairing, or turn off its secure mode in Polar Flow.";
 let ecg = [], rr = [], prevEcg = null, offset = null;
 let s;
 const reset = () => {
@@ -77,7 +78,7 @@ function onHeartRate(e) {
   const noContact = (flags & 6) === 4;
   $("hr").textContent = bpm && !noContact ? bpm : "–";
   if (noContact || !bpm) say("Connected, but the strap is not picking up your heart. Wet it and tighten it.", "bad");
-  else say("Live" + (info.battery != null ? " · H10 battery " + info.battery + "%" : "") + (s.ecgPackets ? "" : " · waiting for ECG"), "good");
+  else say("Live" + (info.battery != null ? " · H10 battery " + info.battery + "%" : "") + (!tryEcg ? " · heart rate only." + hint + " Then press Stop and connect again." : s.ecgPackets ? "" : " · waiting for ECG"), tryEcg ? "good" : "");
   const beats = [];
   if (flags & 16) for (; i + 1 < d.byteLength; i += 2) beats.push(d.getUint16(i, true) / 1024 * 1000);
   let at = t;
@@ -123,7 +124,7 @@ async function open(mine) {
   const check = () => { if (mine !== run || !active) throw new Error("cancelled"); };
   control = null;
   const server = await limit(device.gatt.connect(), 20000, "Connection"); check();
-  log("Bluetooth connected");
+  linkedAt = now(); log("Bluetooth connected");
   const hrs = await server.getPrimaryService("heart_rate");
   const m = await hrs.getCharacteristic("heart_rate_measurement");
   m.addEventListener("characteristicvaluechanged", onHeartRate);
@@ -137,6 +138,7 @@ async function open(mine) {
     log("Battery " + info.battery + "%, firmware " + info.firmware);
   } catch (e) { log("Battery or firmware not readable: " + e.message); }
   check();
+  if (!tryEcg) { log("ECG skipped, heart rate only"); return; }
   try {
     const pmd = await server.getPrimaryService(PMD);
     const c = await pmd.getCharacteristic(PMD_CONTROL), data = await pmd.getCharacteristic(PMD_DATA);
@@ -160,11 +162,18 @@ async function connectLoop(first) {
     catch (e) {
       if (!active || mine !== run) return;
       log("Connection failed: " + e.message);
+      if (linkedAt) { noteDrop(); wait = Math.max(wait, 5000); }
       try { device.gatt.disconnect(); } catch {}
-      say(first ? "Could not connect yet. Retrying. Check that no other app is using the H10." : "Signal lost. Reconnecting.", "bad");
+      say(hint ? "The H10 hangs up right after connecting. Retrying." + hint : first ? "Could not connect yet. Retrying. Check that no other app is using the H10." : "Signal lost. Reconnecting.", "bad");
       await sleep(wait);
     }
   }
+}
+// The H10 hangs up on an unpaired device that asks for protected data, so retry without ECG.
+function noteDrop() {
+  const lasted = now() - linkedAt; linkedAt = 0;
+  log("Bluetooth link lasted " + (lasted / 1000).toFixed(1) + " s");
+  if (lasted < 10000) { tryEcg = false; hint = PAIR_HINT; }
 }
 let looping = false;
 async function keepConnected(first) { if (looping) return; looping = true; try { await connectLoop(first); } finally { looping = false; } }
@@ -172,8 +181,9 @@ async function keepConnected(first) { if (looping) return; looping = true; try {
 function onDrop() {
   $("hr").textContent = "–";
   if (!active || looping) return;
-  s.drops++; log("Connection dropped"); say("Signal lost. Reconnecting.", "bad");
-  keepConnected(false);
+  s.drops++; log("Connection dropped"); noteDrop();
+  say(hint ? "The H10 hung up. Reconnecting." + hint : "Signal lost. Reconnecting.", "bad");
+  setTimeout(() => { if (active) keepConnected(false); }, hint ? 5000 : 0);
 }
 
 async function lockScreen() {
@@ -189,7 +199,7 @@ $("connect").onclick = async () => {
     });
     if (device) device.removeEventListener("gattserverdisconnected", onDrop);
     device = picked; device.addEventListener("gattserverdisconnected", onDrop);
-    reset(); active = true;
+    reset(); active = true; tryEcg = true; hint = ""; linkedAt = 0;
     $("connect").disabled = true; $("stop").disabled = false;
     log("H10 chosen"); say("Connecting. If your phone asks to pair, accept.");
     lockScreen(); await keepConnected(true);

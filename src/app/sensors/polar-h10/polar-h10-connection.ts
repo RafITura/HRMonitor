@@ -13,11 +13,16 @@ export type ConnectionPhase =
 export type EcgStatus = 'off' | 'starting' | 'streaming' | 'unavailable';
 
 /** Why the last attempt or session ended in a way the person should know about. */
-export type ConnectionProblem = 'no-device-chosen' | 'bluetooth-failed' | 'ecg-may-be-running';
+export type ConnectionProblem =
+  'no-device-chosen' | 'bluetooth-failed' | 'pairing-needed' | 'ecg-may-be-running';
 
 const DEVICE_NAME_PREFIX = 'Polar H10';
 const FIRST_RETRY_DELAY_MS = 1_000;
 const MAX_RETRY_DELAY_MS = 15_000;
+/** A link that ends sooner than this was most likely refused by the sensor, not lost. */
+const STABLE_AFTER_MS = 10_000;
+/** Leaves time to answer a pairing prompt before the next attempt. */
+const PAIRING_RETRY_DELAY_MS = 5_000;
 
 /** Owns the connection to the H10: choosing it, reconnecting after drops, and stopping cleanly. */
 @Injectable({ providedIn: 'root' })
@@ -45,6 +50,7 @@ export class PolarH10Connection {
   private running: Promise<void> | null = null;
   /** The H10 keeps measuring ECG, and draining its battery, until it is told to stop. */
   private ecgMayBeRunning = false;
+  private ecgAllowed = true;
 
   constructor() {
     const pageHide = fromEvent(inject(DOCUMENT).defaultView ?? window, 'pagehide').subscribe(() =>
@@ -97,44 +103,56 @@ export class PolarH10Connection {
 
   private async keepConnected(device: BluetoothDevice, signal: AbortSignal): Promise<void> {
     let retryDelay = FIRST_RETRY_DELAY_MS;
+    this.ecgAllowed = true;
     while (!signal.aborted) {
-      try {
-        await this.runSession(device, signal, () => (retryDelay = FIRST_RETRY_DELAY_MS));
-      } catch (error) {
-        if (!signal.aborted) {
-          console.warn('H10 connection failed, retrying', error);
-        }
-      }
-      if (!signal.aborted) {
-        this.phaseState.set('reconnecting');
-        await delay(retryDelay, signal);
-        retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY_MS);
-      }
-    }
-  }
-
-  /** Resolves when the connection ends, whether it dropped or was stopped. */
-  private async runSession(
-    device: BluetoothDevice,
-    signal: AbortSignal,
-    onConnected: () => void,
-  ): Promise<void> {
-    const subscriptions = new Subscription();
-    try {
-      const session = await PolarH10Session.open(device);
-      this.session = session;
-      subscriptions.add(session.heartRate$.subscribe((m) => this.heartRateSubject.next(m)));
-      await session.startHeartRate();
+      const linkedForMs = await this.runSession(device, signal);
       if (signal.aborted) {
         return;
       }
-      this.phaseState.set('connected');
-      onConnected();
-      await this.readBattery(session);
+      if (linkedForMs >= STABLE_AFTER_MS) {
+        retryDelay = FIRST_RETRY_DELAY_MS;
+      } else if (linkedForMs > 0) {
+        retryDelay = Math.max(retryDelay, PAIRING_RETRY_DELAY_MS);
+        this.fallBackToHeartRate();
+      }
+      this.phaseState.set('reconnecting');
+      await delay(retryDelay, signal);
+      retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY_MS);
+    }
+  }
+
+  /**
+   * In secure mode the H10 accepts the ECG command from an unpaired device and then hangs up.
+   * Chrome on Windows cannot start pairing itself, so asking again would only repeat that.
+   */
+  private fallBackToHeartRate(): void {
+    this.ecgAllowed = false;
+    this.ecgMayBeRunning = false; // The sensor refused, so there is no stream to turn off.
+    this.problemState.set('pairing-needed');
+  }
+
+  /** Resolves when the connection ends, with how long the Bluetooth link lasted. */
+  private async runSession(device: BluetoothDevice, signal: AbortSignal): Promise<number> {
+    const subscriptions = new Subscription();
+    let linkedAtMs: number | null = null;
+    try {
+      const session = await PolarH10Session.open(device);
+      linkedAtMs = performance.now();
+      this.session = session;
+      const heartRate$ = await session.startHeartRate();
+      subscriptions.add(heartRate$.subscribe((m) => this.heartRateSubject.next(m)));
+      if (!signal.aborted) {
+        this.phaseState.set('connected');
+        await this.readBattery(session);
+      }
       if (!signal.aborted) {
         await this.startEcg(session, subscriptions);
       }
       await this.waitForEnd(device, session, signal);
+    } catch (error) {
+      if (!signal.aborted) {
+        console.warn('H10 connection failed, retrying', error);
+      }
     } finally {
       if (signal.aborted) {
         await this.stopEcg();
@@ -144,6 +162,7 @@ export class PolarH10Connection {
       this.ecgState.set('off');
       device.gatt?.disconnect();
     }
+    return linkedAtMs === null ? 0 : Math.max(1, performance.now() - linkedAtMs);
   }
 
   private async readBattery(session: PolarH10Session): Promise<void> {
@@ -156,6 +175,10 @@ export class PolarH10Connection {
 
   /** Heart rate keeps working without ECG, so a failure here does not end the session. */
   private async startEcg(session: PolarH10Session, subscriptions: Subscription): Promise<void> {
+    if (!this.ecgAllowed) {
+      this.ecgState.set('unavailable');
+      return;
+    }
     this.ecgState.set('starting');
     try {
       const frames$ = await session.prepareEcg();

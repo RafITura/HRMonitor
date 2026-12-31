@@ -19,6 +19,9 @@ export interface ConnectionSnapshot {
   readonly problem: ConnectionProblem | null;
 }
 
+const PAIRING_ADVICE =
+  'Dodaj H10 w ustawieniach Bluetooth systemu i zaakceptuj parowanie albo wyłącz tryb bezpieczny H10 w aplikacji Polar Flow.';
+
 const info = (text: string): ConnectionMessage => ({ tone: 'info', text });
 const good = (text: string): ConnectionMessage => ({ tone: 'good', text });
 const warning = (text: string): ConnectionMessage => ({ tone: 'warning', text });
@@ -35,7 +38,9 @@ export function describeConnection(snapshot: ConnectionSnapshot): ConnectionMess
       return info('Łączenie z H10. Jeśli telefon zapyta o parowanie, zaakceptuj je.');
     case 'reconnecting':
       return warning(
-        'Brak połączenia z H10. Próbuję połączyć ponownie. Sprawdź, czy inna aplikacja nie używa czujnika.',
+        snapshot.problem === 'pairing-needed'
+          ? `H10 od razu się rozłącza. ${PAIRING_ADVICE} Próbuję ponownie.`
+          : 'Brak połączenia z H10. Próbuję połączyć ponownie. Sprawdź, czy inna aplikacja nie używa czujnika.',
       );
     case 'stopping':
       return info('Zatrzymywanie. Nie zdejmuj jeszcze paska.');
@@ -56,6 +61,7 @@ function describeIdle(problem: ConnectionProblem | null): ConnectionMessage {
       return warning(
         'H10 nie potwierdził wyłączenia EKG. Połącz i zatrzymaj jeszcze raz, zanim zdejmiesz pasek, bo bateria może się rozładować.',
       );
+    case 'pairing-needed':
     case null:
       return info('Zwilż pasek, załóż go i połącz się z H10.');
   }
@@ -71,7 +77,9 @@ function describeSignal(quality: SignalQuality, ecgStatus: EcgStatus): Connectio
       return warning('Czujnik nie wykrywa tętna. Zwilż pasek i zapnij go ciaśniej.');
     case 'live':
       return ecgStatus === 'unavailable'
-        ? warning('Tętno na żywo. Nie udało się włączyć EKG.')
+        ? warning(
+            `Tętno na żywo, ale bez EKG. ${PAIRING_ADVICE} Potem zatrzymaj i połącz ponownie.`,
+          )
         : good('Na żywo');
   }
 }

@@ -17,7 +17,7 @@ import {
 
 const CONNECT_TIMEOUT_MS = 20_000;
 const GATT_TIMEOUT_MS = 10_000;
-/** The first access to the ECG service may show a pairing prompt that a person has to answer. */
+/** The first access to protected data may show a pairing prompt that a person has to answer. */
 const PAIRING_TIMEOUT_MS = 30_000;
 
 interface EcgCharacteristics {
@@ -27,35 +27,33 @@ interface EcgCharacteristics {
 
 /** One live Bluetooth connection to a Polar H10. A new session is needed after every drop. */
 export class PolarH10Session {
-  readonly heartRate$: Observable<HeartRateMeasurement>;
   private ecg: EcgCharacteristics | null = null;
 
-  private constructor(
-    private readonly server: BluetoothRemoteGATTServer,
-    private readonly heartRate: BluetoothRemoteGATTCharacteristic,
-  ) {
-    this.heartRate$ = packets(heartRate, parseHeartRateMeasurement);
-  }
+  private constructor(private readonly server: BluetoothRemoteGATTServer) {}
 
   static async open(device: BluetoothDevice): Promise<PolarH10Session> {
     if (!device.gatt) {
       throw new Error('The chosen device has no GATT server');
     }
-    const server = await withTimeout(device.gatt.connect(), CONNECT_TIMEOUT_MS);
-    const service = await withTimeout(server.getPrimaryService('heart_rate'), GATT_TIMEOUT_MS);
-    const characteristic = await withTimeout(
-      service.getCharacteristic('heart_rate_measurement'),
-      GATT_TIMEOUT_MS,
-    );
-    return new PolarH10Session(server, characteristic);
+    return new PolarH10Session(await withTimeout(device.gatt.connect(), CONNECT_TIMEOUT_MS));
   }
 
   get isConnected(): boolean {
     return this.server.connected;
   }
 
-  async startHeartRate(): Promise<void> {
-    await withTimeout(this.heartRate.startNotifications(), GATT_TIMEOUT_MS);
+  /** In secure mode the H10 may ask for pairing here, so this allows time to answer. */
+  async startHeartRate(): Promise<Observable<HeartRateMeasurement>> {
+    const service = await withTimeout(
+      this.server.getPrimaryService('heart_rate'),
+      PAIRING_TIMEOUT_MS,
+    );
+    const measurement = await withTimeout(
+      service.getCharacteristic('heart_rate_measurement'),
+      GATT_TIMEOUT_MS,
+    );
+    await withTimeout(measurement.startNotifications(), PAIRING_TIMEOUT_MS);
+    return packets(measurement, parseHeartRateMeasurement);
   }
 
   async readBatteryPercent(): Promise<number> {
