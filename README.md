@@ -32,11 +32,11 @@ Then open http://localhost:4200.
 
 ## Documentation
 
-| Document                                     | Content                                                    |
-| -------------------------------------------- | ---------------------------------------------------------- |
-| [User guide](docs/user-guide.md)             | Using the app, pairing, recording and troubleshooting      |
-| [Instrukcja użytkownika](docs/instrukcja.md) | The user guide in Polish                                   |
-| [Architecture](docs/architecture.md)         | Structure, data flow, states and design decisions          |
-| [Sensors](docs/sensors.md)                   | Bluetooth protocol, reconnecting, pairing, adding a sensor |
-| [Recorded data](docs/data.md)                | Storage and the CSV file format                            |
-| [Development](docs/development.md)           | Commands, conventions, tests, CI and hosting               |
+| Document                                        | Content                                                    |
+| ----------------------------------------------- | ---------------------------------------------------------- |
+| [User guide](docs/user-guide.md)                | Using the app, pairing, recording and troubleshooting      |
+| [Instrukcja użytkownika](docs/user-guide.pl.md) | The user guide in Polish                                   |
+| [Architecture](docs/architecture.md)            | Structure, data flow, states and design decisions          |
+| [Sensors](docs/sensors.md)                      | Bluetooth protocol, reconnecting, pairing, adding a sensor |
+| [Recorded data](docs/data.md)                   | Storage and the CSV file format                            |
+| [Development](docs/development.md)              | Commands, conventions, tests, CI and hosting               |

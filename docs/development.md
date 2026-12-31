@@ -27,7 +27,7 @@ To format: `npx prettier --write --end-of-line auto src docs README.md`. The opt
 ## Conventions
 
 - Standalone components with `OnPush`, signals and the `@if`/`@for` syntax. TypeScript is strict and `any` is a lint error.
-- Texts on screen are in Polish and English, in `src/app/i18n`. Code, comments and technical documents are in English.
+- Texts on screen are in Polish and English, in `src/app/i18n`. Code, comments, technical documents and all file names are in English. A translation carries its language code, as in `user-guide.pl.md`.
 - Screens do not use Bluetooth or IndexedDB directly. They go through `PolarConnection` and `SessionDatabase`.
 - Every asynchronous Bluetooth step has a time limit (`withTimeout`).
 - Errors are logged and shown in plain words. Never log heart data.

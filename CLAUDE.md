@@ -16,7 +16,7 @@ Read the document that covers what you are changing:
 - **Never show doubtful data as live.** Hide a value when the signal is old, contact is lost or movement disturbed it. Recordings keep the raw data, with its flags.
 - **Old recordings must stay readable.** They exist only in people's browsers. New fields are optional, and a new store needs a real database upgrade step.
 - **Not a medical device.** No diagnoses or health advice in the app, and keep the notice on both screens.
-- **Texts on screen are in Polish and English.** They live only in `src/app/i18n`, and both languages change together. Code, comments and technical documents are in English. The user guide is in both: `docs/instrukcja.md` and `docs/user-guide.md`.
+- **Texts on screen are in Polish and English.** They live only in `src/app/i18n`, and both languages change together. Code, comments, technical documents and all file names are in English. The user guide is in both: `docs/user-guide.pl.md` and `docs/user-guide.md`.
 
 ## Code
 

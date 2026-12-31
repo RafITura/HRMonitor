@@ -1,6 +1,6 @@
 # User guide
 
-[Polska wersja](instrukcja.md)
+[Polska wersja](user-guide.pl.md)
 
 HRMonitor shows your heart rate and heart rhythm live from a Polar H10 or Polar Verity Sense sensor, and records them when you ask it to.
 
