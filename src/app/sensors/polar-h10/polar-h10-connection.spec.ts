@@ -1,0 +1,147 @@
+import { TestBed } from '@angular/core/testing';
+import { WEB_BLUETOOTH } from '../../shared/browser-tokens';
+import { FakeH10 } from '../../testing/fake-h10';
+import { HeartRateMeasurement } from './heart-rate-measurement';
+import { PolarH10Connection } from './polar-h10-connection';
+
+const START = 2;
+const STOP = 3;
+
+function setUp(bluetooth: Bluetooth | undefined): PolarH10Connection {
+  TestBed.configureTestingModule({
+    providers: [{ provide: WEB_BLUETOOTH, useValue: bluetooth }],
+  });
+  return TestBed.inject(PolarH10Connection);
+}
+
+describe('PolarH10Connection', () => {
+  let sensor: FakeH10;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    sensor = new FakeH10();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  async function connect(connection: PolarH10Connection): Promise<void> {
+    void connection.connect();
+    await vi.advanceTimersByTimeAsync(10);
+  }
+
+  it('streams heart rate, ECG and battery after connecting', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    const readings: HeartRateMeasurement[] = [];
+    connection.heartRate$.subscribe((reading) => readings.push(reading));
+
+    await connect(connection);
+    sensor.heartRate.notify([0x00, 72]);
+
+    expect(connection.phase()).toBe('connected');
+    expect(connection.ecgStatus()).toBe('streaming');
+    expect(connection.batteryPercent()).toBe(87);
+    expect(readings.map((reading) => reading.beatsPerMinute)).toEqual([72]);
+  });
+
+  it('restarts ECG that was left running', async () => {
+    sensor.nextStatuses.push(6);
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    expect(sensor.commands).toEqual([START, STOP, START]);
+    expect(connection.ecgStatus()).toBe('streaming');
+  });
+
+  it('keeps heart rate when ECG is refused', async () => {
+    sensor.nextStatuses.push(1);
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    expect(connection.phase()).toBe('connected');
+    expect(connection.ecgStatus()).toBe('unavailable');
+  });
+
+  it('reconnects after a drop, and retries while the sensor is out of range', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+
+    sensor.failingConnects = 1;
+    sensor.gatt.disconnect();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(connection.phase()).toBe('reconnecting');
+    expect(connection.ecgStatus()).toBe('off');
+
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(connection.phase()).toBe('connected');
+    expect(sensor.connectCount).toBe(3);
+  });
+
+  it('does not duplicate readings after a reconnect', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    let count = 0;
+    connection.heartRate$.subscribe(() => count++);
+    await connect(connection);
+    sensor.gatt.disconnect();
+    await vi.advanceTimersByTimeAsync(1_500);
+    sensor.heartRate.notify([0x00, 72]);
+    expect(count).toBe(1);
+  });
+
+  it('turns ECG off before disconnecting', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    await connection.stop();
+    expect(sensor.commands.at(-1)).toBe(STOP);
+    expect(sensor.gatt.connected).toBe(false);
+    expect(connection.phase()).toBe('idle');
+    expect(connection.problem()).toBeNull();
+  });
+
+  it('warns when the sensor does not confirm that ECG stopped', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    sensor.nextStatuses.push(null);
+    const stopped = connection.stop();
+    await vi.advanceTimersByTimeAsync(11_000);
+    await stopped;
+    expect(connection.problem()).toBe('ecg-may-be-running');
+  });
+
+  it('stops while waiting to reconnect, and can connect again', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    sensor.failingConnects = 1;
+    await connect(connection);
+    expect(connection.phase()).toBe('reconnecting');
+    await connection.stop();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sensor.connectCount).toBe(1);
+
+    await connect(connection);
+    expect(connection.phase()).toBe('connected');
+  });
+
+  it('turns ECG off when the page closes', async () => {
+    const connection = setUp(sensor.asBluetooth());
+    await connect(connection);
+    window.dispatchEvent(new Event('pagehide'));
+    expect(sensor.commands.at(-1)).toBe(STOP);
+  });
+
+  it.each([
+    [new DOMException('Cancelled', 'NotFoundError'), 'no-device-chosen'],
+    [new DOMException('Blocked', 'SecurityError'), 'bluetooth-failed'],
+  ])('explains a failed device request: %s', async (error, problem) => {
+    const bluetooth = { requestDevice: () => Promise.reject(error) } as unknown as Bluetooth;
+    const connection = setUp(bluetooth);
+    await connection.connect();
+    expect(connection.phase()).toBe('idle');
+    expect(connection.problem()).toBe(problem);
+  });
+
+  it('reports a browser without Web Bluetooth', () => {
+    expect(setUp(undefined).phase()).toBe('unsupported');
+  });
+});

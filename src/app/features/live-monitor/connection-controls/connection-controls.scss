@@ -1,0 +1,26 @@
+button {
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  border: 2px solid var(--color-accent);
+  border-radius: 0.5rem;
+  background: var(--color-accent);
+  color: var(--color-on-strong);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &.secondary {
+    background: transparent;
+    color: var(--color-accent);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}

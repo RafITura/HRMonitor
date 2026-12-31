@@ -1,0 +1,21 @@
+{
+  "name": "HRMonitor",
+  "short_name": "HRMonitor",
+  "description": "Tętno, EKG i rytm serca na żywo z czujnika Polar H10.",
+  "lang": "pl",
+  "display": "standalone",
+  "scope": "./",
+  "start_url": "./",
+  "background_color": "#fff7f6",
+  "theme_color": "#c4182b",
+  "icons": [
+    { "src": "icons/icon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

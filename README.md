@@ -1,30 +1,37 @@
 # HRMonitor
 
-Real-time heart rhythm monitor for the Polar H10, running in the browser. It shows live heart rate, the time between beats and the ECG trace.
+Real-time heart rhythm monitor for the Polar H10. It shows live heart rate, the ECG trace and the time between beats, and can be installed as an app (PWA). The interface is in Polish.
 
-This first version is a connection test. It will grow into an installable app (PWA).
+This is not a medical device and does not diagnose anything. Heart data stays in the open page: nothing is saved or sent anywhere.
 
-## Run it
+## Browsers
 
-`index.html` is the whole app. It has no build step and no server code.
+Use Chrome on Android, or Chrome or Edge on Windows. Safari, including on iPhone, and Firefox do not support Web Bluetooth. The page must be served over `https://` (or `localhost`).
 
-- **Online:** upload `index.html` to any static host. The address must use `https://`, because Chrome blocks Bluetooth on plain `http://`.
-- **On a PC:** open `index.html` in Chrome or Edge.
+## Development
 
-Chrome on Android and Chrome or Edge on Windows are the target browsers. Safari, including on iPhone, and Firefox do not support Web Bluetooth.
+Needs the Node.js version in `.node-version`.
 
-## Test the H10
+| Command                     | Purpose                              |
+| --------------------------- | ------------------------------------ |
+| `npm ci`                    | Install dependencies                 |
+| `npm start`                 | Run locally on http://localhost:4200 |
+| `npm test -- --watch=false` | Run unit tests                       |
+| `npm run lint`              | Check the code                       |
+| `npm run build`             | Production build                     |
 
-1. Wet the strap and put it on.
-2. Close other apps that may be connected to the H10.
-3. Tap **Connect H10** and choose the sensor.
-4. Let it run for 10 minutes. The goal is no dropped connections and no missing ECG samples.
-5. Tap **Stop** before taking the strap off. If ECG is left running, the H10 can stay on until its battery is empty.
+## Hosting
 
-**Copy test report** copies the results and log as text.
+The app is a static site. On Cloudflare Pages, use:
 
-## Privacy and safety
+- **Build command:** `npm run build`
+- **Output directory:** `dist/hrmonitor/browser`
 
-Heart data stays in the open page. Nothing is saved or sent anywhere.
+## Structure
 
-This is not a medical device and does not diagnose anything.
+- `src/app/sensors/polar-h10`: Bluetooth connection and packet parsing. It knows nothing about the screen.
+- `src/app/features/live-monitor`: the live screen, its state and its charts.
+- `src/app/shared`: browser APIs and helpers used by both.
+- `public/h10-test.html`: standalone connection test with a report to copy, served at `/h10-test.html`.
+
+The ECG stream follows Polar's published [measurement format](https://github.com/polarofficial/polar-ble-sdk/blob/master/technical_documentation/online_measurement.pdf). The app must turn ECG off before it disconnects, because the H10 can otherwise [stay on until its battery is empty](https://github.com/polarofficial/polar-ble-sdk/blob/master/documentation/KnownIssues.md).
