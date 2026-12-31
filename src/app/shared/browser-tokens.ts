@@ -11,3 +11,9 @@ export const SCREEN_WAKE_LOCK = new InjectionToken<WakeLock | undefined>('Screen
   providedIn: 'root',
   factory: () => ('wakeLock' in navigator ? navigator.wakeLock : undefined),
 });
+
+/** `undefined` where the browser offers no IndexedDB. */
+export const INDEXED_DB = new InjectionToken<IDBFactory | undefined>('IndexedDb', {
+  providedIn: 'root',
+  factory: () => ('indexedDB' in globalThis ? globalThis.indexedDB : undefined),
+});

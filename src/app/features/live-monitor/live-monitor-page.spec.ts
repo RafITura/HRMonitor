@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { WEB_BLUETOOTH } from '../../shared/browser-tokens';
 import { FakeH10 } from '../../testing/fake-h10';
 import { LiveMonitorPage } from './live-monitor-page';
@@ -15,7 +16,7 @@ describe('LiveMonitorPage', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     sensor = new FakeH10();
     TestBed.configureTestingModule({
-      providers: [{ provide: WEB_BLUETOOTH, useValue: sensor.asBluetooth() }],
+      providers: [provideRouter([]), { provide: WEB_BLUETOOTH, useValue: sensor.asBluetooth() }],
     });
     fixture = TestBed.createComponent(LiveMonitorPage);
     page = fixture.nativeElement as HTMLElement;

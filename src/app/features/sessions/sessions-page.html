@@ -1,0 +1,68 @@
+<header>
+  <h1>Zapisane sesje</h1>
+  <a routerLink="/">Wróć do pomiaru</a>
+</header>
+<main>
+  <p role="alert">{{ actionProblem() }}</p>
+  @if (sessions.error()) {
+    <p>Nie udało się odczytać sesji zapisanych na tym urządzeniu.</p>
+    <button type="button" (click)="sessions.reload()">Spróbuj ponownie</button>
+  } @else if (!sessions.hasValue()) {
+    <p>Wczytywanie sesji…</p>
+  } @else {
+    <ul>
+      @for (row of rows(); track row.session.id) {
+        <li>
+          <h2>{{ row.session.startedAtMs | date: 'dd.MM.yyyy, HH:mm' }}</h2>
+          @if (row.isActive) {
+            <p>Nagrywanie trwa.</p>
+          } @else {
+            <p>
+              Czas: {{ row.duration }}
+              @if (row.session.averageBeatsPerMinute; as average) {
+                · Średnie tętno: {{ average | number: '1.0-0' }} bpm
+              }
+            </p>
+            @if (row.wasInterrupted) {
+              <p>Nagranie przerwane. Może brakować ostatnich sekund.</p>
+            }
+            <div
+              class="actions"
+              role="group"
+              [attr.aria-label]="'Sesja ' + (row.session.startedAtMs | date: 'dd.MM.yyyy, HH:mm')"
+            >
+              <button
+                type="button"
+                [disabled]="isBusy()"
+                (click)="export(row.session, 'heart-rate')"
+              >
+                Tętno i odstępy (CSV)
+              </button>
+              @if (row.session.hasEcg) {
+                <button type="button" [disabled]="isBusy()" (click)="export(row.session, 'ecg')">
+                  EKG (CSV)
+                </button>
+              }
+              <button
+                type="button"
+                class="danger"
+                [disabled]="isBusy()"
+                (click)="delete(row.session)"
+              >
+                Usuń
+              </button>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li>Nie ma jeszcze żadnych sesji. Połącz się z H10 i naciśnij Nagrywaj.</li>
+      }
+    </ul>
+  }
+</main>
+<footer>
+  <p>
+    Sesje są tylko w tej przeglądarce, bez szyfrowania. Wyczyszczenie danych witryny je usuwa,
+    dlatego ważne nagrania wyeksportuj. To nie jest wyrób medyczny.
+  </p>
+</footer>

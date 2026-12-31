@@ -2,7 +2,7 @@
 
 Real-time heart rhythm monitor for the Polar H10. It shows live heart rate, the ECG trace, the time between beats and heart rate variability (RMSSD and SDNN over the last minute), and can be installed as an app (PWA). The interface is in Polish.
 
-This is not a medical device and does not diagnose anything. Heart data stays in the open page: nothing is saved or sent anywhere.
+This is not a medical device and does not diagnose anything. Heart data never leaves the device. It is saved only while you record a session, unencrypted in the browser's own storage (IndexedDB). Clearing the site's data deletes recorded sessions, so export the ones you want to keep.
 
 ## Browsers
 
@@ -31,6 +31,8 @@ The app is a static site. On Cloudflare Pages, use:
 
 - `src/app/sensors/polar-h10`: Bluetooth connection and packet parsing. It knows nothing about the screen.
 - `src/app/features/live-monitor`: the live screen, its state and its charts.
+- `src/app/features/session-recording`: records heart rate, beat intervals and ECG to IndexedDB every 10 seconds.
+- `src/app/features/sessions`: the list of recorded sessions, with CSV export and deletion.
 - `src/app/shared`: browser APIs and helpers used by both.
 - `public/h10-test.html`: standalone connection test with a report to copy, served at `/h10-test.html`.
 

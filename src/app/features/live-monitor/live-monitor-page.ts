@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { PolarH10Connection } from '../../sensors/polar-h10/polar-h10-connection';
+import { RecordingPanel } from '../session-recording/recording-panel/recording-panel';
 import { BeatIntervalChart } from './beat-interval-chart/beat-interval-chart';
 import { ConnectionBanner } from './connection-banner/connection-banner';
 import { ConnectionControls } from './connection-controls/connection-controls';
@@ -17,6 +18,7 @@ import { VariabilityDisplay } from './variability-display/variability-display';
     ConnectionControls,
     EcgChart,
     HeartRateDisplay,
+    RecordingPanel,
     VariabilityDisplay,
   ],
   providers: [LiveSignalStore],

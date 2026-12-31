@@ -8,6 +8,7 @@
 </header>
 <main>
   <app-connection-banner [message]="message()" [batteryPercent]="connection.batteryPercent()" />
+  <app-recording-panel />
   <app-heart-rate-display [beatsPerMinute]="signals.beatsPerMinute()" />
   <app-ecg-chart [timeline]="signals.ecg" [status]="connection.ecgStatus()" />
   <app-beat-interval-chart [beats]="signals.beats()" [nowMs]="signals.nowMs()" />
@@ -15,7 +16,8 @@
 </main>
 <footer>
   <p>
-    Zanim zdejmiesz pasek, naciśnij Zatrzymaj. Inaczej H10 może zużywać baterię. Dane nie są
-    zapisywane ani wysyłane. To nie jest wyrób medyczny.
+    Zanim zdejmiesz pasek, naciśnij Zatrzymaj. Inaczej H10 może zużywać baterię. Dane zapisują się
+    tylko po naciśnięciu Nagrywaj, na tym urządzeniu, i nie są nigdzie wysyłane. To nie jest wyrób
+    medyczny.
   </p>
 </footer>
