@@ -1,0 +1,25 @@
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.5rem;
+  margin: 0;
+}
+
+dt {
+  color: var(--color-soft);
+  font-size: 0.875rem;
+}
+
+dd {
+  margin: 0;
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+p {
+  margin: 0.25rem 0 0;
+  color: var(--color-soft);
+  font-size: 0.875rem;
+}

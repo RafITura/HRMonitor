@@ -1,6 +1,6 @@
 # HRMonitor
 
-Real-time heart rhythm monitor for the Polar H10. It shows live heart rate, the ECG trace and the time between beats, and can be installed as an app (PWA). The interface is in Polish.
+Real-time heart rhythm monitor for the Polar H10. It shows live heart rate, the ECG trace, the time between beats and heart rate variability (RMSSD and SDNN over the last minute), and can be installed as an app (PWA). The interface is in Polish.
 
 This is not a medical device and does not diagnose anything. Heart data stays in the open page: nothing is saved or sent anywhere.
 

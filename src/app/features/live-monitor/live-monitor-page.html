@@ -11,6 +11,7 @@
   <app-heart-rate-display [beatsPerMinute]="signals.beatsPerMinute()" />
   <app-ecg-chart [timeline]="signals.ecg" [status]="connection.ecgStatus()" />
   <app-beat-interval-chart [beats]="signals.beats()" [nowMs]="signals.nowMs()" />
+  <app-variability-display [variability]="signals.variability()" />
 </main>
 <footer>
   <p>

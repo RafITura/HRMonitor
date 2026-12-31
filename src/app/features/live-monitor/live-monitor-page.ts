@@ -7,10 +7,18 @@ import { describeConnection } from './connection-message';
 import { EcgChart } from './ecg-chart/ecg-chart';
 import { HeartRateDisplay } from './heart-rate-display/heart-rate-display';
 import { LiveSignalStore } from './live-signal-store';
+import { VariabilityDisplay } from './variability-display/variability-display';
 
 @Component({
   selector: 'app-live-monitor-page',
-  imports: [BeatIntervalChart, ConnectionBanner, ConnectionControls, EcgChart, HeartRateDisplay],
+  imports: [
+    BeatIntervalChart,
+    ConnectionBanner,
+    ConnectionControls,
+    EcgChart,
+    HeartRateDisplay,
+    VariabilityDisplay,
+  ],
   providers: [LiveSignalStore],
   templateUrl: './live-monitor-page.html',
   styleUrl: './live-monitor-page.scss',

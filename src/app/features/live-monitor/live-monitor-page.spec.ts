@@ -52,6 +52,21 @@ describe('LiveMonitorPage', () => {
     expect(page.textContent).toContain('Ostatni odstęp: 1000 ms');
   });
 
+  it('shows variability once there are enough beats, and hides it when the signal is lost', async () => {
+    const text = (): string => page.querySelector('app-variability-display')?.textContent ?? '';
+    await goLive();
+    expect(text()).toContain('Za mało danych');
+
+    const intervals = Array.from({ length: 40 }, () => [0x00, 0x04]).flat();
+    sensor.heartRate.notify([0x10, 60, ...intervals]);
+    await advance(10);
+    expect(text()).toContain('RMSSD0 ms');
+    expect(text()).toContain('SDNN0 ms');
+
+    await advance(5_000);
+    expect(text()).toContain('Za mało danych');
+  });
+
   it('never shows an old heart rate as live', async () => {
     await goLive();
     await advance(5_000);

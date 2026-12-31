@@ -3,6 +3,7 @@ import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-i
 import { interval, map } from 'rxjs';
 import { HeartRateMeasurement } from '../../sensors/polar-h10/heart-rate-measurement';
 import { ConnectionPhase, PolarH10Connection } from '../../sensors/polar-h10/polar-h10-connection';
+import { measureVariability } from './beat-variability';
 import { EcgTimeline } from './ecg-timeline';
 
 export interface Beat {
@@ -50,6 +51,13 @@ export class LiveSignalStore {
   /** `null` whenever there is no trustworthy current value, so an old one is never shown as live. */
   readonly beatsPerMinute = computed(() =>
     this.quality() === 'live' ? (this.latest()?.measurement.beatsPerMinute ?? null) : null,
+  );
+
+  /** `null` until there are enough beats, and whenever the current signal cannot be trusted. */
+  readonly variability = computed(() =>
+    this.quality() === 'live'
+      ? measureVariability(this.beats(), this.nowMs(), BEAT_HISTORY_MS)
+      : null,
   );
 
   constructor() {
